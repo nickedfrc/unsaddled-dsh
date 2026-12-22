@@ -31,7 +31,7 @@ if(args[0]==='test') {
           const r=http.get(old.url+'api/state',res=>{let data='';res.on('data',b=>data+=b);res.on('end',()=>{try{const value=JSON.parse(data);resolve(value.home===home?value:false);}catch{resolve(false);}});});
           r.setTimeout(700,()=>r.destroy());r.on('error',()=>resolve(false));
         });
-        if(reachable?.apiVersion===3){console.log('Control panel: '+old.url);if(!noOpen)openBrowser(old.url);return;}
+        if(reachable?.apiVersion===4){console.log('Control panel: '+old.url);if(!noOpen)openBrowser(old.url);return;}
         if(reachable){
           await fetch(old.url+'api/quit',{method:'POST',headers:{Origin:url.origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});
           for(let i=0;i<40;i++){try{await fetch(old.url+'api/state',{signal:AbortSignal.timeout(300)});}catch{break;}await new Promise(r=>setTimeout(r,100));}
@@ -96,7 +96,7 @@ if(args[0]==='test') {
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"});
           return res.end(fs.readFileSync(path.join(root,'src/panel.html'),'utf8'));
         }
-        if(req.method==='GET'&&route==='/api/state') return json(res,200,{apiVersion:3,config,definitions,state,detail,active,home,runtime,chatUrl:chatUrl||'http://127.0.0.1:'+config.port});
+        if(req.method==='GET'&&route==='/api/state') return json(res,200,{apiVersion:4,config,definitions,state,detail,active,home,runtime,chatUrl:chatUrl||'http://127.0.0.1:'+config.port});
         if(req.method!=='POST'||req.headers.origin!==origin) return json(res,403,{error:'Request origin rejected.'});
         if(busy) return json(res,409,{error:'A change is already in progress.'});
         if(!['/api/apply','/api/start','/api/stop','/api/quit'].includes(route))return json(res,404,{error:'Not found'});
