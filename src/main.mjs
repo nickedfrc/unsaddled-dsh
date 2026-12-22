@@ -103,7 +103,7 @@ if(args[0]==='test') {
         busy=true;
         try {
           if(route==='/api/apply') {
-            let body='';for await(const chunk of req){body+=chunk;if(body.length>24000)throw Error('Request too large.');}
+            req.setEncoding('utf8');let body='',bodyBytes=0;for await(const chunk of req){bodyBytes+=Buffer.byteLength(chunk,'utf8');if(bodyBytes>512*1024)throw Error('Request too large.');body+=chunk;}
             const next=validate(JSON.parse(body));
             if(next.controlPort!==config.controlPort) throw Error('Control port changes require restarting the launcher.');
             await stop();save(next);config=next;await start();
