@@ -11,15 +11,15 @@ with (data/'ci.log').open('w') as log:
  process=subprocess.Popen(command,env=env,stdout=log,stderr=subprocess.STDOUT)
  try:
   for _ in range(160):
-   if process.poll() is not None:raise RuntimeError('Launcher exited. '+(data/'ci.log').read_text())
+   if process.poll() is not None:raise RuntimeError('Launcher exited. '+(data/'ci.log').read_text(encoding='utf-8'))
    record=data/'control.json'
    if record.exists():
     try:
-     base=json.loads(record.read_text())['url'];state=json.load(urllib.request.urlopen(base+'api/state'))
+     base=json.loads(record.read_text(encoding='utf-8'))['url'];state=json.load(urllib.request.urlopen(base+'api/state'))
      if state['state']=='running':break
     except Exception:pass
    time.sleep(.25)
-  else:raise RuntimeError('Startup timeout. '+(data/'ci.log').read_text())
+  else:raise RuntimeError('Startup timeout. '+(data/'ci.log').read_text(encoding='utf-8'))
   subprocess.run([sys.executable,str(root/'tests/integration.py')],env=env,check=True)
   origin=urllib.parse.urlsplit(base);origin=origin.scheme+'://'+origin.netloc
   req=urllib.request.Request(base+'api/quit',data=b'{}',headers={'Content-Type':'application/json','Origin':origin})
