@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Unsaddled DSH \u2014 an English standalone macOS agent workspace with optional policy modules",
+  "description": "Unsaddled DSH \u2014 an English standalone desktop agent workspace with optional policy modules",
   "scripts": {
     "start": "node scripts/run-desktop.cjs",
     "test": "./bin/unsaddled test",

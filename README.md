@@ -1,6 +1,6 @@
 # Unsaddled DSH
 
-An English macOS agent workspace with a concise persona, independent data and optional policy modules. It includes a pinned DeepSeek Harness runtime, Electron, Node.js, pnpm and standard-library Python.
+An English desktop agent workspace with a concise persona, independent data and optional policy modules. It includes a pinned DeepSeek Harness runtime, Electron, Node.js, pnpm and standard-library Python.
 
 ## Download
 
@@ -8,7 +8,7 @@ An English macOS agent workspace with a concise persona, independent data and op
 | --- | --- |
 | macOS, Apple Silicon | [macOS ZIP](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-macOS-arm64.zip) |
 | Windows, x64 | [Windows ZIP](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-Windows-x64.zip) |
-| Linux, x64 | [Linux tar.gz](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-Linux-x64.tar.gz) |
+| Ubuntu/Debian Linux, x64 | [Linux DEB](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-Linux-x64.deb) · [Portable tar.gz](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-Linux-x64.tar.gz) |
 
 [All releases and checksums](https://github.com/nickedfrc/unsaddled-dsh/releases)
 
@@ -18,13 +18,13 @@ An English macOS agent workspace with a concise persona, independent data and op
 
 - **macOS** — unzip the archive, move **Unsaddled DSH.app** into Applications and open it. The build targets Apple Silicon and macOS 14 or later.
 - **Windows** — extract the entire folder and open **UnsaddledDSH.exe**. Keep all accompanying application files next to the executable. The build targets x64 Windows.
-- **Linux** — extract the archive and run `./UnsaddledDSH` from its folder. Keep all accompanying application files. The automated build targets Ubuntu 24.04 x64 and uses the official glibc Node distribution.
+- **Ubuntu/Debian Linux** — download the DEB and run `sudo apt install ./Unsaddled-DSH-v0.1.0-Linux-x64.deb`, then open **Unsaddled DSH** from the application menu. The installer sets up Chromium’s sandbox helper. The portable tar.gz is available for other glibc desktop distributions, but needs a working Chromium sandbox configuration. The automated installation target is Ubuntu 24.04 x64.
 
 The application opens chat inside its own desktop window. Configure a model provider through **Settings**. Use **File → Control panel** for optional modules and workspace settings, and **File → Chat** to return. Closing or quitting the desktop application stops its owned services. Account authorization links and other external links may open your system browser.
 
 You do not need to install DSH, Node.js, pnpm or Python separately. Model inference uses your configured provider's API. Model weights are not bundled. The Electron desktop runtime is bundled. A graphical desktop session is required on Linux.
 
-The macOS build has a local ad-hoc signature and has not been Apple-notarized. The Windows launcher has no Authenticode signature. macOS or Windows may require an explicit decision before opening a downloaded build. Check the accompanying archive checksum and source if needed.
+The macOS build has a local ad-hoc signature and has not been Apple-notarized. The Windows application has no Authenticode signature. macOS or Windows may require an explicit decision before opening a downloaded build. Check the accompanying archive checksum and source if needed.
 
 ## Optional modules
 
@@ -56,7 +56,7 @@ The control panel and chat bind to `127.0.0.1`, on ports 3181 and 3180 by defaul
 - The optional LibreOffice preview engine and local SenseVoice speech-transcription engine are excluded. PDF and normal file previews remain available. Python document libraries can be installed for a task when needed.
 - Bundled Python contains its standard library. Optional scientific and document packages are not preinstalled.
 - The release targets Apple Silicon macOS and x64 Windows/Linux. Other architectures are not included.
-- Windows/Linux use the portable Jimp image backend for PNG, JPEG and GIF. WebP input is currently available in the macOS backend only. Interactive desktop behavior needs validation beyond headless CI checks.
+- Windows/Linux use the portable Jimp image backend for PNG, JPEG and GIF. WebP input is currently available in the macOS backend only. Desktop checks verify rendering and local service behavior. Provider sign-in, paid generation and platform-specific interactive workflows are not covered by those checks.
 - No paid provider request was made during testing. Configure your provider to use model generation.
 
 ## Build from source
@@ -76,7 +76,7 @@ The preparation script extracts the DSH package tree, excludes optional engines,
 
 `vendor/` and application data are excluded from Git. [docs/runtime-lock.json](docs/runtime-lock.json) records the pinned components. [docs/npm-packages.json](docs/npm-packages.json) and [docs/npm-notices.txt](docs/npm-notices.txt) document the bundled JavaScript package notices.
 
-The Windows/Linux workflow prepares platform-native Node modules and Python on the corresponding runner, then tests and packages the launcher. The core archive attached to the release is its pinned build input.
+The Windows/Linux workflow prepares platform-native Node modules and Python on the corresponding runner, then tests and packages the desktop application. The core archive attached to the release is its pinned build input.
 
 ## Development commands
 

@@ -6,7 +6,7 @@ const product='Unsaddled DSH';
 app.setName(product);
 const data=process.env.UNSADDLED_HOME||path.join(app.getPath('appData'),product);
 app.setPath('userData',data);
-if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){app.disableHardwareAcceleration();if(process.platform==='linux'&&process.env.CI==='true')app.commandLine.appendSwitch('no-sandbox');}
+if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR)app.disableHardwareAcceleration();
 const root=path.resolve(__dirname,'..');
 let window,child,controlURL,chatURL,quitting=false,owned=false;
 const errors=[];
