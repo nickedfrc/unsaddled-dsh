@@ -37,7 +37,10 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
   current=json.load(urllib.request.urlopen(base+'api/state'))['config'];assert current['skills'][1]['enabled'] and current['skills'][2]['enabled'],current
   prefs=json.loads((data/'toolbar.json').read_text());assert prefs['expanded'] is True and prefs['pins'][0] is True and prefs['order'][0]==1,prefs
   assert current['skills'][1]['level']=='heavy',current
-  prompt=(data/'profiles/unsaddled/cordis.patch.yml').read_text(encoding='utf-8');assert 'Grill Me session is enabled.' in prompt and 'UNSADDLED_TEST_SKILL' in prompt and '"level":"heavy"' in prompt
+  parse_script='''const fs=require('node:fs'),{createRequire}=require('node:module');const YAML=createRequire(process.argv[1])('yaml');const rows=YAML.parse(fs.readFileSync(process.argv[2],'utf8'),{customTags:[{tag:'tag:yaml.org,2002:js',resolve:s=>({expression:s})}]});const entries=rows.flatMap(row=>[row,...(row.insert||[])]);console.log(JSON.stringify(entries.find(row=>row.id==='unsaddled-custom-skills').config.skills));'''
+  prompt_skills=json.loads(subprocess.check_output([str(node),'-e',parse_script,str(root/'vendor/dsh/package.json'),str(data/'profiles/unsaddled/cordis.patch.yml')],text=True,encoding='utf-8'))
+  assert len(prompt_skills)==2 and prompt_skills[0]['name']=='Grill Me' and prompt_skills[0]['level']=='heavy',prompt_skills
+  assert 'Grill Me session is enabled.' in prompt_skills[0]['instructions'] and 'UNSADDLED_TEST_SKILL' in prompt_skills[1]['instructions'],prompt_skills
   assert json.loads((screens/'placement.json').read_text())=={'sameRow':True,'beside':True}
   print('Actual composer switches beside Full access enable Grill Me, depth and the custom skill.')
   (screens/'test-icons').write_text('run',encoding='utf-8')
