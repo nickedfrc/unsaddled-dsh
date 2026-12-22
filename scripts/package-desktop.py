@@ -18,6 +18,11 @@ if platform=='linux':
  stage=root/'.build-cache/debian';shutil.rmtree(stage,ignore_errors=True)
  application=stage/'opt/unsaddled-dsh';application.parent.mkdir(parents=True)
  shutil.copytree(meta['directory'],application,symlinks=True)
+ # Build directories can be private (0700). Installed root-owned code must
+ # remain readable and traversable by the desktop user.
+ for item in [stage,*stage.rglob('*')]:
+  if item.is_symlink():continue
+  item.chmod(0o755 if item.is_dir() or item.stat().st_mode&0o111 else 0o644)
  (application/'chrome-sandbox').chmod(0o4755)
  control=stage/'DEBIAN';control.mkdir()
  (control/'control').write_text('Package: unsaddled-dsh\nVersion: 0.1.0\nArchitecture: amd64\nMaintainer: nickedfrc <nickedfrc@users.noreply.github.com>\nSection: utils\nPriority: optional\nDepends: libc6 (>= 2.35), libasound2t64 | libasound2, libatk1.0-0, libatk-bridge2.0-0, libcups2, libdrm2, libgbm1, libgtk-3-0, libnss3, libx11-6, libxcb1, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxkbcommon0, libxrandr2\nDescription: Unsaddled DSH standalone desktop agent workspace\n Bundled Electron, DSH, Node and Python runtimes with optional modules.\n',encoding='utf-8')
