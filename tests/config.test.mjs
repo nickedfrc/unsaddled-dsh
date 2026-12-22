@@ -24,6 +24,7 @@ test('All optional module combinations produce complete, valid plugin configurat
     assert.equal(byId('session-telemetry-otel').disabled,!c.modules.telemetry);
     assert.equal(byId('harness-dev-context').disabled,!c.modules.harnessContext);
     assert.equal(byId('locale').config.preference,'en');
+    assert.equal(rows.flatMap(r=>r.insert||[]).find(r=>r.id==='unsaddled-minimal-guidance').disabled,c.modules.dshGuidance);
     for(const id of ['tool-fs','tool-bash','compaction','delegation','tool-web'])assert(plugins.some(p=>p.id===id));
     assert.deepEqual(plugins.find(p=>p.id==='tool-bash').disabled,{expression:"process.platform === 'win32'"});
     for(const id of ['ptc','minimal','cordis'])assert.equal(byId('preset-'+id).disabled,true);
