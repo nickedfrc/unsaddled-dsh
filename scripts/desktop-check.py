@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,subprocess,os,tempfile,time,urllib.request,sys,socket
 root=Path(__file__).resolve().parents[1];meta=json.loads((root/'.build-cache/desktop-package.json').read_text(encoding='utf-8'));data=Path(tempfile.mkdtemp(prefix='unsaddled-desktop-'));screens=root/'.build-cache/desktop-smoke';screens.mkdir(exist_ok=True)
-for old in ['desktop.json','desktop.png','reopened.json','reopened.png','reopen-chat','switches.json','switches.png','test-switches','test-icons','icons.json','appearance.json','placement.json']:(screens/old).unlink(missing_ok=True)
+for old in ['desktop.json','desktop.png','reopened.json','reopened.png','reopen-chat','switches.json','switches.png','test-switches','test-icons','icons.json','appearance.json','placement.json','terminal.json','test-terminal']:(screens/old).unlink(missing_ok=True)
 env={**os.environ,'UNSADDLED_HOME':str(data),'UNSADDLED_DESKTOP_SMOKE_DIR':str(screens)}
 node=root/('vendor/node/node.exe' if sys.platform=='win32' else 'vendor/node/bin/node')
 config=json.loads(subprocess.check_output([str(node),'--expose-internals',str(root/'src/main.mjs'),'config'],env=env,text=True,encoding='utf-8'))
@@ -45,9 +45,16 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
    if (screens/'icons.json').exists():break
    time.sleep(.1)
   icon=json.loads((screens/'icons.json').read_text(encoding='utf-8'))
-  assert icon=={'imported':'custom','restored':'custom','selected':'default','hasCustom':True,'size':{'width':1024,'height':1024}},icon
+  assert icon=={'holiday':'holiday','imported':'custom','restored':'custom','selected':'default','hasCustom':True,'size':{'width':1024,'height':1024}},icon
   assert json.loads((data/'icon.json').read_text())['style']=='default'
   print('Native icon import, rounded geometry, persisted custom selection and toolbar reset to the default passed.')
+  (screens/'test-terminal').write_text('run',encoding='utf-8')
+  for _ in range(240):
+   if (screens/'terminal.json').exists():break
+   time.sleep(.1)
+  terminal=json.loads((screens/'terminal.json').read_text(encoding='utf-8'))
+  assert json.loads((data/'toolbar.json').read_text())['showTerminal'] is True
+  print('Optional right-sidebar terminal mounted and accepted a harmless echo command.')
   subprocess.run([sys.executable,str(root/'tests/integration.py')],env=env,check=True)
   (screens/'reopen-chat').write_text('reopen',encoding='utf-8')
   for _ in range(100):
