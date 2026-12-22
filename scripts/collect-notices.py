@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,urllib.request,urllib.error,tarfile,concurrent.futures,re
 base=Path(__file__).resolve().parents[1]/'vendor'
-records=json.loads((base/'LICENSES/npm-packages.json').read_text())
+records=json.loads((base/'LICENSES/npm-packages.json').read_text(encoding='utf-8'))
 missing=[r for r in records if not r['notice_files']]
 def collect(record):
  name=record['name'];version=record['version'];folder=base/'dsh/node_modules'/name
@@ -35,6 +35,6 @@ for r in records:
 with (base/'LICENSES/npm-notices.txt').open('w') as output:
  for r in records:
   for file in r['notice_files']:
-   try:output.write('\n\n===== '+r['name']+' '+r['version']+' / '+file+' =====\n\n'+(base/file).read_text())
+   try:output.write('\n\n===== '+r['name']+' '+r['version']+' / '+file+' =====\n\n'+(base/file).read_text(encoding='utf-8'))
    except UnicodeDecodeError:pass
 print('Remaining notices',[(r['name'],r['version']) for r in records if not r['notice_files']])

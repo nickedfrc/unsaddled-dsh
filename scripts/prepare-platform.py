@@ -4,8 +4,8 @@ from pathlib import Path
 import sys,os,json,urllib.request,tarfile,zipfile,shutil,hashlib,subprocess,re
 root=Path(__file__).resolve().parents[1]
 target=sys.argv[1]
-platform='win32' if target=='windows' else 'linux'
-arch='x64'
+platform={'windows':'win32','linux':'linux','macos':'darwin'}[target]
+arch='arm64' if target=='macos' else 'x64'
 vendor=root/'vendor';modules=vendor/'dsh/node_modules';cache=root/'.build-cache/downloads';cache.mkdir(parents=True,exist_ok=True)
 def download(url,name):
  dest=cache/name
@@ -48,7 +48,7 @@ for name,version in optional.items():
 # node-pty's archive includes the platform prebuilds and compilation sources.
 pty_version=json.loads((modules/'node-pty/package.json').read_text(encoding='utf-8'))['version'];package('node-pty',pty_version)
 # Pinned official Node distribution, verified against its upstream checksum manifest.
-version='24.21.0';stem=f'node-v{version}-{platform if platform=="win32" else "linux"}-{arch}'
+version='24.21.0';stem=f'node-v{version}-{platform}-{arch}'
 if platform=='win32':stem=f'node-v{version}-win-{arch}'
 filename=stem+('.zip' if platform=='win32' else '.tar.gz')
 url=f'https://nodejs.org/dist/v{version}/'
@@ -70,7 +70,7 @@ python=vendor/'python';python.mkdir(exist_ok=True)
 req=urllib.request.Request('https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20261215',headers={'Accept':'application/vnd.github+json'})
 if os.environ.get('GH_TOKEN'):req.add_header('Authorization','Bearer '+os.environ['GH_TOKEN'])
 release=json.load(urllib.request.urlopen(req))
-suffix='x86_64-pc-windows-msvc-install_only.tar.gz' if platform=='win32' else 'x86_64-unknown-linux-gnu-install_only.tar.gz'
+suffix={'win32':'x86_64-pc-windows-msvc-install_only.tar.gz','linux':'x86_64-unknown-linux-gnu-install_only.tar.gz','darwin':'aarch64-apple-darwin-install_only.tar.gz'}[platform]
 asset=next(a for a in release['assets'] if a['name'].startswith('cpython-3.12.16+') and a['name'].endswith(suffix))
 file=download(asset['browser_download_url'],asset['name'])
 if asset.get('digest'):assert 'sha256:'+hashlib.sha256(file.read_bytes()).hexdigest()==asset['digest']
@@ -78,5 +78,6 @@ untar(file,python,1);pyversion='3.12.16'
 for site in list(python.glob('lib/python*/site-packages'))+list(python.glob('Lib/site-packages')):
  shutil.rmtree(site);site.mkdir()
 shutil.copytree(root/'plugins/native-image',modules/'unsaddled-native-image',dirs_exist_ok=True)
-lock=json.loads((vendor/'runtime-lock.json').read_text(encoding='utf-8'));lock.update(platform=platform,arch=arch,python=pyversion,imageBackend='jimp-png-jpeg-gif');(vendor/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
+lock=json.loads((vendor/'runtime-lock.json').read_text(encoding='utf-8'));lock.update(platform=platform,arch=arch,python=pyversion,electron='45.8.2',imageBackend='macos-imageio' if platform=='darwin' else 'jimp-png-jpeg-gif');(vendor/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
+subprocess.run([sys.executable,str(root/'scripts/apply-branding.py')],check=True)
 print('Prepared',target,arch,'Node',version,'Python',pyversion)

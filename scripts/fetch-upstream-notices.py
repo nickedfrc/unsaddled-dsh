@@ -1,6 +1,6 @@
 from pathlib import Path
 import json,urllib.request,concurrent.futures,re
-base=Path(__file__).resolve().parents[1]/'vendor';records=json.loads((base/'LICENSES/npm-packages.json').read_text())
+base=Path(__file__).resolve().parents[1]/'vendor';records=json.loads((base/'LICENSES/npm-packages.json').read_text(encoding='utf-8'))
 def fetch(record):
  repo=record.get('repository');repo=repo.get('url','') if isinstance(repo,dict) else repo or ''
  match=re.search(r'github.com[:/]([^/]+/[^/#]+)',repo)

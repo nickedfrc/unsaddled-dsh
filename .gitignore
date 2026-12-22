@@ -15,3 +15,8 @@
 /downloads/
 
 /native/launcher/*.syso
+
+/node_modules/
+
+__pycache__/
+*.pyc

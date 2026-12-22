@@ -45,12 +45,12 @@ for package in (vendor/'dsh/node_modules').glob('@*/*/package.json'):
 records=[]
 notices=[]
 for package in sorted(licenses):
- manifest=json.loads(package.read_text());name=manifest.get('name',package.parent.name)
+ manifest=json.loads(package.read_text(encoding='utf-8'));name=manifest.get('name',package.parent.name)
  files=[p for p in package.parent.iterdir() if p.is_file() and re.match(r'(?i)^(licen[cs]e|copying|notice|copyright)',p.name)]
  record={'name':name,'version':manifest.get('version'),'license':manifest.get('license'),'repository':manifest.get('repository'),'notice_files':[str(p.relative_to(vendor)) for p in files]}
  records.append(record)
  for p in files:
-  try:notices.append('\n\n===== '+name+' '+str(manifest.get('version',''))+' / '+p.name+' =====\n\n'+p.read_text())
+  try:notices.append('\n\n===== '+name+' '+str(manifest.get('version',''))+' / '+p.name+' =====\n\n'+p.read_text(encoding='utf-8'))
   except UnicodeDecodeError:pass
 (vendor/'LICENSES').mkdir()
 (vendor/'LICENSES/npm-packages.json').write_text(json.dumps(records,indent=2)+'\n')

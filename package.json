@@ -5,7 +5,13 @@
   "type": "module",
   "description": "Unsaddled DSH \u2014 an English standalone macOS agent workspace with optional policy modules",
   "scripts": {
-    "start": "./bin/unsaddled",
-    "test": "./bin/unsaddled test"
+    "start": "node scripts/run-desktop.cjs",
+    "test": "./bin/unsaddled test",
+    "services": "./bin/unsaddled"
+  },
+  "main": "src/desktop.cjs",
+  "productName": "Unsaddled DSH",
+  "devDependencies": {
+    "@electron/packager": "20.3.1"
   }
 }

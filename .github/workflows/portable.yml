@@ -1,4 +1,4 @@
-name: Build Windows and Linux
+name: Build desktop applications
 on:
   workflow_dispatch:
     inputs:
@@ -6,7 +6,7 @@ on:
         description: Platform to build
         type: choice
         default: all
-        options: [all, windows, linux]
+        options: [all, macos, windows, linux]
 permissions:
   contents: write
 jobs:
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.platform == 'windows' && '[{"target":"windows","runner":"windows-2025"}]' || inputs.platform == 'linux' && '[{"target":"linux","runner":"ubuntu-24.04"}]' || '[{"target":"windows","runner":"windows-2025"},{"target":"linux","runner":"ubuntu-24.04"}]') }}
+        include: ${{ fromJSON(inputs.platform == 'windows' && '[{"target":"windows","runner":"windows-2025"}]' || inputs.platform == 'linux' && '[{"target":"linux","runner":"ubuntu-24.04"}]' || inputs.platform == 'macos' && '[{"target":"macos","runner":"macos-15"}]' || '[{"target":"macos","runner":"macos-15"},{"target":"windows","runner":"windows-2025"},{"target":"linux","runner":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
       PYTHONUTF8: '1'
@@ -27,9 +27,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-go@v6
-        with:
-          go-version: stable
       - name: Download pinned runtime core
         shell: bash
         run: |
@@ -38,7 +35,12 @@ jobs:
           python scripts/unpack-core.py .build-cache/dsh-core-v0.1.0.tar.gz
       - name: Prepare platform runtime
         run: python scripts/prepare-platform.py ${{ matrix.target }}
-      - name: Check configuration, images, search and terminal
+      - name: Build the macOS image backend
+        if: matrix.target == 'macos'
+        run: |
+          swiftc -O -target arm64-apple-macos14.0 native/ImageEngine.swift -o plugins/native-image/image-engine
+          cp plugins/native-image/image-engine vendor/dsh/node_modules/unsaddled-native-image/image-engine
+      - name: Check core behavior
         shell: bash
         run: |
           if [ '${{ matrix.target }}' = windows ]; then
@@ -48,19 +50,25 @@ jobs:
           fi
       - name: Check local service integration
         run: python scripts/ci-check.py
-      - name: Embed the Windows application icon
-        if: matrix.target == 'windows'
-        run: go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico assets/Unsaddled.ico -o native/launcher/resource_windows_amd64.syso
-      - name: Build native launcher and archive
-        run: python scripts/build-portable.py ${{ matrix.target }}
-      - name: Check packaged launcher
-        shell: bash
-        run: |
-          if [ '${{ matrix.target }}' = windows ]; then
-            python scripts/ci-check.py dist/windows/UnsaddledDSH.exe
-          else
-            python scripts/ci-check.py dist/linux/UnsaddledDSH
-          fi
+      - name: Install desktop build tools
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the desktop application
+        run: node scripts/build-desktop.cjs
+      - name: Check the desktop window and visible branding
+        if: matrix.target != 'linux'
+        run: python scripts/desktop-check.py
+      - name: Check the Linux desktop window and visible branding
+        if: matrix.target == 'linux'
+        run: xvfb-run -a python scripts/desktop-check.py
+      - name: Save desktop diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-diagnostics-${{ matrix.target }}
+          path: .build-cache/desktop-smoke/
+          if-no-files-found: ignore
+      - name: Package desktop download
+        run: python scripts/package-desktop.py
       - name: Upload release downloads
         shell: bash
         run: gh release upload v0.1.0 downloads/* --clobber

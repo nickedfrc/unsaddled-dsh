@@ -57,6 +57,7 @@ export function buildPatch(c, standardText) {
   const rows=[
     {id:'system-prompt',config:{personaPrefix:persona}},
     {id:'locale',config:{preference:'en'}},
+    {id:'ui-settings-account',config:{version:1,step:'done',completion:'skipped',purpose:null,process:'standard',usage:'compact',developerTools:false}},
     {id:'sandbox-policy',config:{mode,workspaceRoot:c.workspace}},
     {id:'approval',config:{policy:approval}},
     {id:'repeat-tool-reminder',disabled:!c.modules.repeatReminder},

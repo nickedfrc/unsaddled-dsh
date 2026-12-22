@@ -16,7 +16,7 @@ The standalone release includes Node.js, pnpm, standard-library CPython and the 
 
 [docs/npm-packages.json](docs/npm-packages.json) records versions, declared licenses and notice provenance. For packages that omit a standalone license file, the corresponding upstream repository notice is included where available. A small number declare MIT only in their package metadata. Their original package files and inline notices are retained, and a package notice records that declaration, the declared author and the standard MIT terms.
 
-The optional LibreOffice engine, Sharp/libvips and local SenseVoice engine are excluded from this release. Native image processing uses system ImageIO and CoreGraphics frameworks supplied by macOS. Original DSH/Electron app executables and frameworks are not redistributed.
+The optional LibreOffice engine, Sharp/libvips and local SenseVoice engine are excluded from this release. Native image processing uses system ImageIO and CoreGraphics frameworks supplied by macOS. Original DSH app executables are not redistributed. The desktop shell bundles the official Electron 45.8.2 distribution. Electron MIT and Chromium third-party notices are retained in the distribution and copied into its license directory. Relevant upstream source links are included with those notices.
 
 ## Fonts
 

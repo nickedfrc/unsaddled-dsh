@@ -1,6 +1,6 @@
 # Unsaddled DSH
 
-An English macOS agent workspace with a concise persona, independent data and optional policy modules. It includes a pinned DeepSeek Harness runtime, Node.js, pnpm and standard-library Python.
+An English macOS agent workspace with a concise persona, independent data and optional policy modules. It includes a pinned DeepSeek Harness runtime, Electron, Node.js, pnpm and standard-library Python.
 
 ## Download
 
@@ -17,12 +17,12 @@ An English macOS agent workspace with a concise persona, independent data and op
 ## Install
 
 - **macOS** — unzip the archive, move **Unsaddled DSH.app** into Applications and open it. The build targets Apple Silicon and macOS 14 or later.
-- **Windows** — extract the entire folder and open **UnsaddledDSH.exe**. Keep the accompanying `app` directory next to the executable. The build targets x64 Windows.
-- **Linux** — extract the archive and run `./UnsaddledDSH` from its folder. Keep the accompanying `app` directory. The automated build targets Ubuntu 24.04 x64 and uses the official glibc Node distribution.
+- **Windows** — extract the entire folder and open **UnsaddledDSH.exe**. Keep all accompanying application files next to the executable. The build targets x64 Windows.
+- **Linux** — extract the archive and run `./UnsaddledDSH` from its folder. Keep all accompanying application files. The automated build targets Ubuntu 24.04 x64 and uses the official glibc Node distribution.
 
-The launcher opens the English local control panel in your browser. Click **Open chat** and configure a model provider through **Settings**. Use **Quit app** in the control panel to stop a portable launcher and its services. On macOS, quitting the native app also stops its owned services.
+The application opens chat inside its own desktop window. Configure a model provider through **Settings**. Use **File → Control panel** for optional modules and workspace settings, and **File → Chat** to return. Closing or quitting the desktop application stops its owned services. Account authorization links and other external links may open your system browser.
 
-You do not need to install DSH, Node.js, pnpm or Python separately. Model inference uses your configured provider's API. Model weights are not bundled. A desktop browser is required. Linux browser opening uses the desktop's `xdg-open` command, and the local URL is also available in the log.
+You do not need to install DSH, Node.js, pnpm or Python separately. Model inference uses your configured provider's API. Model weights are not bundled. The Electron desktop runtime is bundled. A graphical desktop session is required on Linux.
 
 The macOS build has a local ad-hoc signature and has not been Apple-notarized. The Windows launcher has no Authenticode signature. macOS or Windows may require an explicit decision before opening a downloaded build. Check the accompanying archive checksum and source if needed.
 
@@ -66,11 +66,13 @@ Building the macOS app requires Apple Command Line Tools, Node/npm, Python 3 and
 ~~~sh
 ./scripts/prepare-standalone.sh
 ./bin/unsaddled test
-./scripts/build-app.sh
-./scripts/package-app.sh
+npm ci --ignore-scripts
+node scripts/build-desktop.cjs
+python3 scripts/desktop-check.py
+python3 scripts/package-desktop.py
 ~~~
 
-The preparation script extracts the DSH package tree, excludes optional engines, copies Node/pnpm/standard-library Python, collects license notices and installs the native image backend. It also creates the rounded, padded legacy macOS icon. The app build targets the current Mac's architecture and applies an ad-hoc signature.
+The preparation script extracts the DSH package tree, excludes optional engines, copies Node/pnpm/standard-library Python, collects license notices and installs the native image backend. It also creates the rounded, padded legacy macOS icon. The Electron app build targets the current platform and architecture. The macOS build uses an ad-hoc signature.
 
 `vendor/` and application data are excluded from Git. [docs/runtime-lock.json](docs/runtime-lock.json) records the pinned components. [docs/npm-packages.json](docs/npm-packages.json) and [docs/npm-notices.txt](docs/npm-notices.txt) document the bundled JavaScript package notices.
 
@@ -95,3 +97,5 @@ With the source launcher running, `python3 tests/integration.py` validates authe
 The Unsaddled DSH application code is released under the MIT License, copyright (c) 2026 nickedfrc. DeepSeek Harness is copyright (c) 2026 DeepSeek and its MIT notice is retained. Third-party components keep their respective licenses. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the bundled `vendor/LICENSES` directory.
 
 Unsaddled DSH is an independent project with no DeepSeek affiliation or endorsement. Its application icon was generated for this project. The prompt and packaging details are recorded in [docs/ICON.md](docs/ICON.md).
+
+The desktop shell uses Electron **45.8.2** with renderer Node integration disabled, context isolation enabled and sandboxed renderer preferences. Its packaged notices include Electron and Chromium license documents. Provider-specific onboarding is skipped by default. Configure your preferred provider through the model settings.
