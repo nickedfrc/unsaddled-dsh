@@ -82,4 +82,5 @@ lock=json.loads((vendor/'runtime-lock.json').read_text(encoding='utf-8'));lock.u
 subprocess.run([sys.executable,str(root/'scripts/apply-branding.py')],check=True)
 subprocess.run([sys.executable,str(root/'scripts/apply-workspace.py')],check=True)
 subprocess.run([sys.executable,str(root/'scripts/apply-model-compat.py')],check=True)
+subprocess.run([sys.executable,str(root/'scripts/apply-composer-slot.py')],check=True)
 print('Prepared',target,arch,'Node',version,'Python',pyversion)
