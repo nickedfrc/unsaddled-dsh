@@ -77,5 +77,6 @@ if asset.get('digest'):assert 'sha256:'+hashlib.sha256(file.read_bytes()).hexdig
 untar(file,python,1);pyversion='3.12.16'
 for site in list(python.glob('lib/python*/site-packages'))+list(python.glob('Lib/site-packages')):
  shutil.rmtree(site);site.mkdir()
+shutil.copytree(root/'plugins/native-image',modules/'unsaddled-native-image',dirs_exist_ok=True)
 lock=json.loads((vendor/'runtime-lock.json').read_text());lock.update(platform=platform,arch=arch,python=pyversion,imageBackend='jimp-png-jpeg-gif');(vendor/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
 print('Prepared',target,arch,'Node',version,'Python',pyversion)
