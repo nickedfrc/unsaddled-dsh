@@ -2,28 +2,29 @@ const {app,BrowserWindow,WebContentsView,Menu,shell,dialog,ipcMain}=require('ele
 const path=require('node:path');
 const fs=require('node:fs');
 const {spawn}=require('node:child_process');
+const toolbarSettings=require('./toolbar-settings.cjs');
 const product='Unsaddled DSH';
 app.setName(product);
 const data=process.env.UNSADDLED_HOME||path.join(app.getPath('appData'),product);
 app.setPath('userData',data);
 if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR)app.disableHardwareAcceleration();
 const root=path.resolve(__dirname,'..');
-let window,view,child,controlURL,chatURL,quitting=false,owned=false;
+let window,view,child,controlURL,chatURL,quitting=false,owned=false,toolbarHeight=53;
+function resizeView(){if(window&&!window.isDestroyed()&&view){const [width,height]=window.getContentSize();view.setBounds({x:0,y:toolbarHeight,width,height:Math.max(1,height-toolbarHeight)});}}
 const errors=[];
 function progress(stage,error){const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,'startup.json'),JSON.stringify({stage,error:error?.stack||error?.message||null},null,2));}
 function external(url){try{const parsed=new URL(url);if(['https:','http:'].includes(parsed.protocol))shell.openExternal(url);}catch{}}
 async function showPage(url){if(window&&!window.isDestroyed())await view.webContents.loadURL(url);}
 async function openChat(){if(!controlURL)return;const state=await(await fetch(controlURL+'api/state')).json();if(state.state==='running'){chatURL=state.chatUrl;await showPage(chatURL);}else await showPage(controlURL);}
 async function controlState(){if(!controlURL)return;return (await fetch(controlURL+'api/state')).json();}
-function toolbarState(state){return {state:state.state,grillMe:state.config.modules.grillMe,skills:state.config.skills.map(s=>({name:s.name,enabled:s.enabled,configured:Boolean(s.instructions.trim())}))};}
+function toolbarState(state){return {state:state.state,skills:state.config.skills.map(s=>({name:s.name,enabled:s.enabled,configured:Boolean(s.instructions.trim())}))};}
 let applying=false;
 async function toggleSetting(value){
  if(applying)throw Error('A setting change is already running.');
  if(!value||typeof value.enabled!=='boolean'||!['grill','skill'].includes(value.kind))throw Error('Invalid switch.');
  applying=true;
  try{const state=await controlState();if(!state)throw Error('Workspace is starting.');const config=state.config;
- if(value.kind==='grill')config.modules.grillMe=value.enabled;
- else{if(!Number.isInteger(value.index)||value.index<0||value.index>4)throw Error('Invalid skill slot.');if(value.enabled&&!config.skills[value.index].instructions.trim())throw Error('Add instructions in Manage skills first.');config.skills[value.index].enabled=value.enabled;}
+ const index=value.kind==='grill'?1:value.index;if(!Number.isInteger(index)||index<0||index>4)throw Error('Invalid skill slot.');if(value.enabled&&!config.skills[index].instructions.trim())throw Error('Add instructions in Manage skills first.');config.skills[index].enabled=value.enabled;
  const response=await fetch(controlURL+'api/apply',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:JSON.stringify(config)});const result=await response.json();if(!response.ok)throw Error(result.error);
  await openChat();return toolbarState(await controlState());
  }finally{applying=false;}
@@ -34,6 +35,9 @@ function registerToolbar(){
  handle('unsaddled:toggle',toggleSetting);
  handle('unsaddled:manage',()=>controlURL&&showPage(controlURL+'#skills'));
  handle('unsaddled:chat',openChat);
+ handle('unsaddled:preferences',()=>toolbarSettings.read(data));
+ handle('unsaddled:preferences-save',value=>toolbarSettings.save(data,value));
+ handle('unsaddled:layout',height=>{if(!Number.isInteger(height)||height<48||height>420)throw Error('Invalid toolbar height.');toolbarHeight=height;resizeView();});
 }
 async function stop(){if(controlURL&&owned){try{await fetch(controlURL+'api/quit',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});}catch{child?.kill();}}else{child?.kill();}}
 function menu(){Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -55,7 +59,7 @@ async function boot(){
  fs.mkdirSync(data,{recursive:true,mode:0o700});
  window=new BrowserWindow({width:1280,height:860,minWidth:900,minHeight:620,title:product,show:true,icon:path.join(root,'assets/icon.png'),backgroundColor:'#101514',webPreferences:{preload:path.join(root,'src/toolbar-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
  view=new WebContentsView({webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});window.contentView.addChildView(view);progress('view-created');
- const resize=()=>{const [width,height]=window.getContentSize();view.setBounds({x:0,y:64,width,height:Math.max(1,height-64)});};window.on('resize',resize);resize();
+ window.on('resize',resizeView);resizeView();
  window.on('closed',()=>{if(!view.webContents.isDestroyed())view.webContents.close();});
  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  window.webContents.on('will-navigate',event=>event.preventDefault());
@@ -77,7 +81,7 @@ async function boot(){
  await connect();progress('connected');
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-switches');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
-  await window.webContents.executeJavaScript(`(async()=>{for(const [selector,ready] of [['#grill',s=>s.grillMe],['#skills input',s=>s.skills[0].enabled]]){let enabled=false;for(let i=0;i<150;i++){if(!document.querySelector(selector).disabled){enabled=true;break;}await new Promise(r=>setTimeout(r,100));}if(!enabled)throw Error('Switch stayed disabled: '+selector);document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}})()`);
+  await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#skills-toggle').click();for(const [selector,ready] of [['#skill-1',s=>s.skills[1].enabled],['#skill-2',s=>s.skills[2].enabled]]){let enabled=false;for(let i=0;i<150;i++){if(!document.querySelector(selector).disabled){enabled=true;break;}await new Promise(r=>setTimeout(r,100));}if(!enabled)throw Error('Switch stayed disabled: '+selector);document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}})()`);
   await captureSmoke('switches');
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
 }
