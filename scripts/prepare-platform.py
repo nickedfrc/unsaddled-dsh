@@ -33,12 +33,12 @@ def package(name,version):
  return meta
 # Remove native artifacts tied to the source Mac.
 for manifest in list(modules.glob('*/package.json'))+list(modules.glob('@*/*/package.json')):
- meta=json.loads(manifest.read_text());systems=meta.get('os',[])
+ meta=json.loads(manifest.read_text(encoding='utf-8'));systems=meta.get('os',[])
  if systems and platform not in systems and '!'+platform not in systems:shutil.rmtree(manifest.parent)
 # Restore this platform's published native optional packages.
 optional={}
 for manifest in list(modules.glob('*/package.json'))+list(modules.glob('@*/*/package.json')):
- for name,version in json.loads(manifest.read_text()).get('optionalDependencies',{}).items():
+ for name,version in json.loads(manifest.read_text(encoding='utf-8')).get('optionalDependencies',{}).items():
   if '-'+platform+'-'+arch in name:optional[name]=version
 for name,version in optional.items():
  try:package(name,version)
@@ -46,7 +46,7 @@ for name,version in optional.items():
   if error.code!=404:raise
   print('Optional package not published:',name,version)
 # node-pty's archive includes the platform prebuilds and compilation sources.
-pty_version=json.loads((modules/'node-pty/package.json').read_text())['version'];package('node-pty',pty_version)
+pty_version=json.loads((modules/'node-pty/package.json').read_text(encoding='utf-8'))['version'];package('node-pty',pty_version)
 # Pinned official Node distribution, verified against its upstream checksum manifest.
 version='24.21.0';stem=f'node-v{version}-{platform if platform=="win32" else "linux"}-{arch}'
 if platform=='win32':stem=f'node-v{version}-win-{arch}'
@@ -78,5 +78,5 @@ untar(file,python,1);pyversion='3.12.16'
 for site in list(python.glob('lib/python*/site-packages'))+list(python.glob('Lib/site-packages')):
  shutil.rmtree(site);site.mkdir()
 shutil.copytree(root/'plugins/native-image',modules/'unsaddled-native-image',dirs_exist_ok=True)
-lock=json.loads((vendor/'runtime-lock.json').read_text());lock.update(platform=platform,arch=arch,python=pyversion,imageBackend='jimp-png-jpeg-gif');(vendor/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
+lock=json.loads((vendor/'runtime-lock.json').read_text(encoding='utf-8'));lock.update(platform=platform,arch=arch,python=pyversion,imageBackend='jimp-png-jpeg-gif');(vendor/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
 print('Prepared',target,arch,'Node',version,'Python',pyversion)
