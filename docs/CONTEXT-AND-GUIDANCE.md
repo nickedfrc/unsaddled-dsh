@@ -19,3 +19,7 @@ The spill policy permits approximately 12,500 tokens of one tool result inline. 
 The agent loop defaults to 10 simultaneous tool calls. This is a concurrency limit, not a total call count. The standard web search timeout is 60 seconds; other tool/provider timeouts have their own settings. Read-before-edit and stale-file checks are a separate filesystem policy, and remain enabled. Permission boundaries and approval behavior are separate from prompt guidance. Unsaddled defaults to Full access and no tool approvals, with an optional workspace-boundary mode.
 
 These runtime defaults are distinct from model context limits and service rate limits. The app does not claim unlimited context or removal of operating-system and provider constraints.
+
+## Skill depth
+
+Each skill independently selects Light, Medium or Heavy, defaulting to Medium. Light requests a brief focused pass, Medium a balanced complete pass, and Heavy deeper evidence gathering, edge-case analysis and validation within the user’s scope. The selected depth is included as literal skill guidance. These are behavioral presets, not hard token budgets or changes to the provider’s reasoning-effort parameter.
