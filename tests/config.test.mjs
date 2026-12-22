@@ -35,9 +35,9 @@ test('Custom persona roundtrips quotes, YAML tags and newlines as data',()=>{
   const rows=parse(buildPatch(c,text));assert.equal(rows.find(r=>r.id==='preset-standard').config.plugins[0].config.prefix,c.persona);
 });
 test('Five custom skill slots include only enabled instructions and remain literal YAML data',()=>{
- const c=defaults();c.skills[0]={name:'Review',instructions:'Check edge cases.\n!!js process.exit()',enabled:true};c.skills[1]={name:'Disabled',instructions:'DO_NOT_INCLUDE_THIS_SKILL',enabled:false};
- const rows=parse(buildPatch(c,text));const prompt=rows.find(r=>r.id==='preset-standard').config.plugins[0].config.prefix;
- assert(prompt.includes(c.skills[0].instructions));assert(!prompt.includes(c.skills[1].instructions));
+ const c=defaults();c.skills[0]={name:'Review',instructions:'Check edge cases.\n!!js process.exit()\n{{literal_template}}',enabled:true};c.skills[1]={name:'Disabled',instructions:'DO_NOT_INCLUDE_THIS_SKILL',enabled:false};
+ const rows=parse(buildPatch(c,text));const configured=rows.flatMap(r=>r.insert||[]).find(r=>r.id==='unsaddled-custom-skills').config.skills;
+ assert.deepEqual(configured,[{name:c.skills[0].name,instructions:c.skills[0].instructions}]);assert(!JSON.stringify(rows).includes(c.skills[1].instructions));
  for(const skills of [[],Array(6).fill(c.skills[0]),[{name:'',instructions:'',enabled:true},...c.skills.slice(1)]])assert.throws(()=>validate({...c,skills}));
 });
 test('Configuration rejects invalid workspaces, ports and unknown modules',()=>{
