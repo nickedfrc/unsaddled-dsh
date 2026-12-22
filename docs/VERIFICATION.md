@@ -4,7 +4,7 @@ Verification date: 2026-12-22. Upstream runtime: DSH 0.2.1-rc.5.
 
 ## Core and local service
 
-Thirteen automated tests pass on the development Apple Silicon Mac. They cover all 256 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
+Fourteen automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
 
 The service integration check validates authenticated startup, browser boot assets and brand loading, module changes and engine restarts, restoring defaults, rejection of foreign-origin state changes and clean shutdown. No model request is sent. Bundled Node and standard-library Python run independently of the original DeepSeek Harness installation.
 
@@ -31,3 +31,5 @@ Run `./bin/unsaddled test` for core checks. After building with `node scripts/bu
 The final desktop check also clicks the actual trusted-toolbar Grill Me and custom-skill switches, checks the persisted configuration and generated prompt configuration, and reopens chat after service restarts. The toolbar is isolated from the provider-rendered chat WebContentsView. Only the trusted toolbar receives its narrow IPC bridge.
 
 The guidance test runs the real DSH prompt registry. The default filter removes upstream prompt sections, preserves the owner persona and explicit plan policy, and leaves tool schemas and runtime contexts unchanged. Removing the filter restores the upstream guidance.
+
+The skill-layout migration preserves edited skills, seeds the two built-ins only into empty initial slots, and records the previous settings before migration. Toolbar preferences store visibility, pinned skills, display order and the collapsed/expanded state independently of agent settings.
