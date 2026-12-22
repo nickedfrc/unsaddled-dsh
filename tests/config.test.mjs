@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -15,7 +16,7 @@ test('All optional module combinations produce complete, valid plugin configurat
     const c=defaults();definitions.forEach((m,i)=>c.modules[m.id]=Boolean(mask&(1<<i)));
     const rows=parse(buildPatch(c,text));const byId=id=>rows.find(r=>r.id===id);
     const plugins=byId('preset-standard').config.plugins;
-    assert.equal(plugins[0].config.prefix.includes('Grill Me session is enabled.'),c.modules.grillMe);
+    assert.equal(plugins[0].config.prefix,c.persona);
     assert.equal(plugins.some(p=>p.id==='planning'),c.modules.planning);
     assert.equal(plugins.find(p=>p.id==='agent-instructions').disabled??false,!c.modules.instructions);
     assert.equal(byId('sandbox-policy').config.mode,c.modules.permissions?'workspace-write':'danger-full-access');
@@ -39,6 +40,16 @@ test('Five custom skill slots include only enabled instructions and remain liter
  const rows=parse(buildPatch(c,text));const configured=rows.flatMap(r=>r.insert||[]).find(r=>r.id==='unsaddled-custom-skills').config.skills;
  assert.deepEqual(configured,[{name:c.skills[0].name,instructions:c.skills[0].instructions}]);assert(!JSON.stringify(rows).includes(c.skills[1].instructions));
  for(const skills of [[],Array(6).fill(c.skills[0]),[{name:'',instructions:'',enabled:true},...c.skills.slice(1)]])assert.throws(()=>validate({...c,skills}));
+});
+test('Existing settings migrate to the two built-in skill slots without overwriting edited skills',()=>{
+ const data=fs.mkdtempSync(path.join(os.tmpdir(),'unsaddled-migration-'));
+ try{
+  const old={...defaults(),workspace:data,skills:Array.from({length:5},()=>({name:'',instructions:'',enabled:false}))};delete old.skillLayoutVersion;old.modules.grillMe=true;
+  const before=JSON.stringify(old);fs.writeFileSync(path.join(data,'unsaddled.json'),before);
+  const run=()=>{const result=spawnSync(process.execPath,['--expose-internals',path.join(root,'src/main.mjs'),'config'],{encoding:'utf8',env:{...process.env,UNSADDLED_HOME:data}});assert.equal(result.status,0,result.stderr);return JSON.parse(result.stdout);};
+  const migrated=run();assert.equal(migrated.skills[0].name,'Skill Builder');assert.equal(migrated.skills[1].name,'Grill Me');assert.equal(migrated.skills[1].enabled,true);assert(!('grillMe' in migrated.modules));assert.equal(fs.readFileSync(path.join(data,'unsaddled.pre-skill-layout.json'),'utf8'),before);
+  migrated.skills[0]={name:'My own skill',instructions:'Keep this text.',enabled:false};fs.writeFileSync(path.join(data,'unsaddled.json'),JSON.stringify(migrated));assert.deepEqual(run().skills[0],migrated.skills[0]);
+ }finally{fs.rmSync(data,{recursive:true,force:true});}
 });
 test('Configuration rejects invalid workspaces, ports and unknown modules',()=>{
   for(const change of [{workspace:'/nonexistent-unsaddled-test'},{port:0},{port:3181},{persona:42},{modules:{unknown:true}}])assert.throws(()=>validate({...defaults(),...change}));
