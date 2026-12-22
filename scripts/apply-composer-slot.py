@@ -9,7 +9,9 @@ if marker not in text:
     declaration='"conversation.input.left": {\n'
     if text.count(anchor)!=1 or text.count(declaration)!=1:
         raise RuntimeError('Unsupported pinned composer layout; skill seat was not patched.')
-    text=text.replace(anchor,anchor+' '+marker+',',1)
+    text=text.replace(anchor,anchor+' sessionId === void 0 ? null : '+marker+',',1)
     text=text.replace(declaration,'"conversation.input.skills": { kind: "list", scope: "session" },\n\t\t\t\t\t'+declaration,1)
-    target.write_text(text,encoding='utf-8')
+if marker in text and 'sessionId === void 0 ? null : '+marker not in text:
+    text=text.replace(marker,'sessionId === void 0 ? null : '+marker,1)
+target.write_text(text,encoding='utf-8')
 print('Composer skill seat is directly beside the permission control.')
