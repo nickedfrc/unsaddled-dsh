@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {preserveProfileSettings} from './profile-settings.mjs';
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const app = process.env.UNSADDLED_DSH_APP || process.env.UNSADDLED_APP || '/Applications/DeepSeek Harness.app';
 export const bundled = fs.existsSync(path.join(root,'vendor/dsh/package.json'));
@@ -109,7 +110,12 @@ export function prepare(c) {
   try{if(fs.lstatSync(controls).isSymbolicLink()&&path.resolve(path.dirname(controls),fs.readlinkSync(controls))!==controlsSource)fs.unlinkSync(controls);}catch(e){if(e.code!=='ENOENT')throw e;}
   try{fs.lstatSync(controls);}catch(e){if(e.code!=='ENOENT')throw e;fs.symlinkSync(controlsSource,controls,process.platform==='win32'?'junction':'dir');}
   const text=fs.readFileSync(path.join(runtime,'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'),'utf8');
-  atomic(path.join(profile,'cordis.patch.yml'),buildPatch(c,text));
+  const patch=path.join(profile,'cordis.patch.yml');
+  const previous=fs.existsSync(patch)?fs.readFileSync(patch,'utf8'):'';
+  const merged=preserveProfileSettings(buildPatch(c,text),previous,runtime);
+  const backup=path.join(profile,'cordis.before-settings-preservation.yml');
+  if(merged.preserved&&!fs.existsSync(backup))atomic(backup,previous);
+  atomic(patch,merged.text);
   return profile;
 }
 export function childEnv(c) {
