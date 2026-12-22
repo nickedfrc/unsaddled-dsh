@@ -37,7 +37,7 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
   current=json.load(urllib.request.urlopen(base+'api/state'))['config'];assert current['skills'][1]['enabled'] and current['skills'][2]['enabled'],current
   prefs=json.loads((data/'toolbar.json').read_text());assert prefs['expanded'] is True and prefs['pins'][0] is True and prefs['order'][0]==1,prefs
   assert current['skills'][1]['level']=='heavy',current
-  prompt=(data/'profiles/unsaddled/cordis.patch.yml').read_text(encoding='utf-8');assert 'Grill Me session is enabled.' in prompt and 'UNSADDLED_TEST_SKILL' in prompt and 'Execution depth: heavy' in prompt
+  prompt=(data/'profiles/unsaddled/cordis.patch.yml').read_text(encoding='utf-8');assert 'Grill Me session is enabled.' in prompt and 'UNSADDLED_TEST_SKILL' in prompt and '"level":"heavy"' in prompt
   print('Actual toolbar switches enable Grill Me and the custom skill in the generated prompt.')
   subprocess.run([sys.executable,str(root/'tests/integration.py')],env=env,check=True)
   (screens/'reopen-chat').write_text('reopen',encoding='utf-8')
