@@ -74,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         child.terminationHandler = { [weak self] child in
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                if child.terminationStatus != 0 { self.status.stringValue = "Startup failed. Review engine.log in the data folder." }
+                if child.terminationStatus != 0 { self.status.stringValue = "Startup failed. Review engine.log in the data folder." } else if self.controlURL != nil { NSApp.terminate(nil) }
             }
         }
         process = child
