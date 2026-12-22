@@ -5,12 +5,16 @@ base=json.loads((data/'control.json').read_text(encoding='utf-8'))['url'].rstrip
 control_origin=urllib.parse.urlsplit(base)
 control_origin=control_origin.scheme+'://'+control_origin.netloc
 def call(route,body=None,origin=control_origin):
- data=None if body is None else json.dumps(body).encode()
+ data=None if body is None else json.dumps(body,ensure_ascii=False).encode()
  req=urllib.request.Request(base+'/api/'+route,data=data,headers={'Content-Type':'application/json','Origin':origin})
  with urllib.request.urlopen(req,timeout=45) as r:return json.load(r)
 s=call('state');original=s['config']
 assert urllib.request.urlopen(base+'/icon.png').status==200
 try:
+ large=json.loads(json.dumps(original));instructions=('检查边界与恢复。'*2000)[:12000]
+ for index,skill in enumerate(large['skills']):skill.update(name='Unicode '+str(index+1),instructions=instructions,enabled=True,level='medium')
+ assert call('apply',large)['ok'];large_state=call('state');assert large_state['config']==large and large_state['active']==large
+ print('PASS five full-length Unicode skills roundtrip without truncation')
  try:call('stop',{},'https://example.com');raise AssertionError('Foreign origin allowed')
  except urllib.error.HTTPError as e:assert e.code==403
  changed=json.loads(json.dumps(original));changed['modules'].update(permissions=True,planning=True,repeatReminder=True,instructions=False,harnessContext=True)
