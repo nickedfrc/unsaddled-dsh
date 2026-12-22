@@ -6,11 +6,12 @@ on:
         description: Platform to build
         type: choice
         default: all
-        options: [all, macos, windows, linux]
+        options: [all, macos, windows, linux, macos-refresh]
 permissions:
   contents: write
 jobs:
   build:
+    if: inputs.platform != 'macos-refresh'
     strategy:
       fail-fast: false
       matrix:
@@ -78,3 +79,50 @@ jobs:
         shell: bash
         run: gh release upload v0.1.0 downloads/* --clobber
 
+  finalize-macos:
+    if: inputs.platform == 'macos-refresh'
+    runs-on: macos-15-intel
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2bfe5bfce633fa1d31bed5f05aafa4a0fccf0f63
+          fetch-depth: 0
+      - name: Download the previously verified ARM64 application
+        run: |
+          mkdir -p .build-cache/baseline downloads
+          gh release download v0.1.0 --pattern 'Unsaddled-DSH-v0.1.0-macOS-arm64.zip' --dir .build-cache/baseline
+      - name: Preserve the tested runtime and update the verified JavaScript changes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,subprocess,shutil
+          baseline=Path('.build-cache/baseline/Unsaddled-DSH-v0.1.0-macOS-arm64.zip')
+          assert hashlib.sha256(baseline.read_bytes()).hexdigest()=='b7e9b35ab3d0dfcf2ff6a3251834a8a7f4d47ea61571c69cde79a8343a8ff65d'
+          changed=set(subprocess.check_output(['git','diff','--name-only','41225ebeffabf39bd2c276d4369341688cdade6c','HEAD'],text=True).splitlines())
+          allowed={'README.md','docs/VERIFICATION.md','src/config.mjs','src/desktop.cjs','src/profile-settings.mjs','tests/config.test.mjs','tests/integration.py'}
+          assert changed<=allowed,changed-allowed
+          subprocess.run(['ditto','-x','-k',str(baseline),'.build-cache/final-macos'],check=True)
+          app=Path('.build-cache/final-macos/Unsaddled DSH.app');root=app/'Contents/Resources/app'
+          node=root/'vendor/node/bin/node';before=hashlib.sha256(node.read_bytes()).hexdigest()
+          for directory in ['src','docs']:shutil.copytree(directory,root/directory,dirs_exist_ok=True)
+          shutil.copyfile('README.md',root/'README.md')
+          for directory in ['src','docs']:
+            for file in Path(directory).rglob('*'):
+              if file.is_file():assert file.read_bytes()==(root/file).read_bytes(),file
+          assert before==hashlib.sha256(node.read_bytes()).hexdigest()
+          assert 'arm64' in subprocess.check_output(['file',str(node)],text=True)
+          print('Verified unchanged ARM64 runtime and matching final source files.')
+          PY
+      - name: Re-seal and verify the macOS application
+        run: |
+          codesign --force --preserve-metadata=entitlements --sign - '.build-cache/final-macos/Unsaddled DSH.app'
+          codesign --verify --deep --strict '.build-cache/final-macos/Unsaddled DSH.app'
+      - name: Package the final macOS download
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent '.build-cache/final-macos/Unsaddled DSH.app' downloads/Unsaddled-DSH-v0.1.0-macOS-arm64.zip
+          cd downloads
+          shasum -a 256 Unsaddled-DSH-v0.1.0-macOS-arm64.zip > Unsaddled-DSH-v0.1.0-macOS-arm64.zip.sha256
+      - name: Upload the final macOS download
+        run: gh release upload v0.1.0 downloads/* --clobber
