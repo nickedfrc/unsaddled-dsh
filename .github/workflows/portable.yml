@@ -1,6 +1,12 @@
 name: Build Windows and Linux
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        default: all
+        options: [all, windows, linux]
 permissions:
   contents: write
 jobs:
@@ -8,13 +14,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: windows
-            runner: windows-2025
-          - target: linux
-            runner: ubuntu-24.04
+        include: ${{ fromJSON(inputs.platform == 'windows' && '[{"target":"windows","runner":"windows-2025"}]' || inputs.platform == 'linux' && '[{"target":"linux","runner":"ubuntu-24.04"}]' || '[{"target":"windows","runner":"windows-2025"},{"target":"linux","runner":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
+      PYTHONUTF8: '1'
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
