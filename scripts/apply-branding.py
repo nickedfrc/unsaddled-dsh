@@ -16,7 +16,7 @@ for file in runtime.glob('*/lib/client.js'):
  text=file.read_text(encoding='utf-8');updated=text
  for old,new in replacements.items():updated=updated.replace(old,new)
  if file.parent.parent.name=='dsh-client-ui-settings-models':
-  welcome='Unsaddled DSH is a preview desktop workspace. Configure your model provider in Settings → Models before starting a conversation.\n\nUse File → Control panel to choose a workspace, edit your persona or enable optional modules, including Grill Me. Changes restart the local chat service.'
+  welcome='Unsaddled DSH is a preview desktop workspace. Configure your model provider in Settings → Models before starting a conversation.\n\nUse File → Control panel to choose a workspace, edit your persona or enable optional modules. Use Skills beside Full access to enable Skill Builder, Grill Me or your own instructions. Changes restart the local chat service.'
   updated=re.sub(r'welcomeBody: "DeepSeek Harness 0\.2[^\n]*",',lambda _: 'welcomeBody: '+json.dumps(welcome)+',',updated)
  if updated!=text:file.write_text(updated,encoding='utf-8')
 frontend=runtime/'dsh-web-frontend/dist'
