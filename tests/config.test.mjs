@@ -6,6 +6,7 @@ import os from 'node:os';
 import vm from 'node:vm';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
+import {preserveProfileSettings} from '../src/profile-settings.mjs';
 import {defaults,definitions,buildPatch,validate,root,runtime,home} from '../src/config.mjs';
 const require=createRequire(path.join(runtime,'package.json'));
 const YAML=require('yaml');
@@ -65,4 +66,20 @@ test('English brand registers both sidebar slots and sets the page title',()=>{
 test('Public CLI help can run without configuration state',()=>{
   const r=spawnSync(process.execPath,['--expose-internals',path.join(root,'src/main.mjs'),'help'],{encoding:'utf8',env:process.env});
   assert.equal(r.status,0,r.stderr);assert(r.stdout.includes('Unsaddled DSH 0.1.0'));assert(r.stdout.includes('unsaddled test'));
+});
+
+test('Skill changes preserve DSH model settings, welcome acknowledgement and tagged custom entries',()=>{
+ const c=defaults(),initial=buildPatch(c,text);
+ const userRows='\n- id: ui-settings-general\n  config:\n    welcomeNoticeVersion: "2026-09-28.1"\n    terminalFontSize: 15\n- id: provider-example\n  config:\n    apiKey: "EXAMPLE_TEST_SECRET"\n    baseURL: "https://example.invalid/v1"\n- insert:\n    - id: user-custom-plugin\n      name: user-custom-plugin\n      disabled: !!js "process.platform === \'win32\'"\n';
+ c.skills[1].enabled=true;c.skills[1].level='heavy';
+ const result=preserveProfileSettings(buildPatch(c,text),initial+userRows,runtime);
+ const rows=parse(result.text),settings=rows.find(r=>r.id==='ui-settings-general');
+ assert.equal(settings.config.welcomeNoticeVersion,'2026-09-28.1');assert.equal(settings.config.terminalFontSize,15);
+ assert.equal(rows.find(r=>r.id==='provider-example').config.apiKey,'EXAMPLE_TEST_SECRET');
+ const inserted=rows.flatMap(r=>r.insert||[]);assert.equal(inserted.filter(r=>r.id==='unsaddled-custom-skills').length,1);assert.equal(inserted.find(r=>r.id==='unsaddled-custom-skills').config.skills[0].level,'heavy');
+ assert.deepEqual(inserted.find(r=>r.id==='user-custom-plugin').disabled,{expression:"process.platform === 'win32'"});
+ const reset=preserveProfileSettings(initial,result.text,runtime),again=parse(reset.text);
+ assert.equal(again.find(r=>r.id==='provider-example').config.apiKey,'EXAMPLE_TEST_SECRET');
+ assert.deepEqual(again.flatMap(r=>r.insert||[]).find(r=>r.id==='unsaddled-custom-skills').config.skills,[]);
+ assert.throws(()=>preserveProfileSettings(initial,'- broken: [',runtime));
 });
