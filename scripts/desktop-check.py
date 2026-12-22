@@ -24,18 +24,18 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
   else:raise RuntimeError('Desktop startup timed out: '+(data/'desktop.log').read_text(encoding='utf-8'))
   image=json.loads((screens/'desktop.json').read_text(encoding='utf-8'));assert image['windowTitle']=='Unsaddled DSH';assert 'Unsaddled DSH' in image['text'],image;assert image['title'].endswith('Unsaddled DSH'),image
   assert 'Unable to create default workspace' not in image['text'],image
-  assert 'Grill Me' in image['toolbarText'] and 'Manage skills' in image['toolbarText'],image
-  for i in range(1,6):assert 'Skill '+str(i) in image['toolbarText'],image
+  assert 'Skills' in image['toolbarText'] and 'Grill Me' not in image['toolbarText'],image
   print('Desktop title and visible branding verified. Browser output saved to desktop-smoke.')
   origin=urllib.parse.urlsplit(base);origin=origin.scheme+'://'+origin.netloc
-  config=s['config'];config['skills'][0]={'name':'Review','instructions':'UNSADDLED_TEST_SKILL: Review the plan for edge cases.','enabled':False}
+  config=s['config'];config['skills'][2]={'name':'Review','instructions':'UNSADDLED_TEST_SKILL: Review the plan for edge cases.','enabled':False}
   req=urllib.request.Request(base+'api/apply',data=json.dumps(config).encode(),headers={'Content-Type':'application/json','Origin':origin});urllib.request.urlopen(req,timeout=30).read()
   (screens/'test-switches').write_text('run',encoding='utf-8')
   for _ in range(450):
    if (screens/'switches.json').exists():break
    time.sleep(.1)
   assert (screens/'switches.json').exists(),'Toolbar switch check did not finish.'
-  current=json.load(urllib.request.urlopen(base+'api/state'))['config'];assert current['modules']['grillMe'] and current['skills'][0]['enabled'],current
+  current=json.load(urllib.request.urlopen(base+'api/state'))['config'];assert current['skills'][1]['enabled'] and current['skills'][2]['enabled'],current
+  assert json.loads((data/'toolbar.json').read_text())['expanded'] is True
   prompt=(data/'profiles/unsaddled/cordis.patch.yml').read_text(encoding='utf-8');assert 'Grill Me session is enabled.' in prompt and 'UNSADDLED_TEST_SKILL' in prompt
   print('Actual toolbar switches enable Grill Me and the custom skill in the generated prompt.')
   subprocess.run([sys.executable,str(root/'tests/integration.py')],env=env,check=True)
