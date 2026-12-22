@@ -9,7 +9,7 @@ const args=process.argv.slice(2);
 const noOpen=args.includes('--no-open')||process.env.UNSADDLED_NO_OPEN==='1';
 function openBrowser(url){const command=process.platform==='win32'?'rundll32.exe':process.platform==='darwin'?'/usr/bin/open':'xdg-open';const argv=process.platform==='win32'?['url.dll,FileProtocolHandler',url]:[url];spawn(command,argv,{stdio:'ignore',windowsHide:true}).on('error',e=>console.error('Open this URL in your browser: '+url));}
 if(args[0]==='test') {
-  const child=spawn(process.execPath,['--test',path.join(root,'tests/config.test.mjs'),path.join(root,'tests/images.test.mjs'),path.join(root,'tests/runtime.test.mjs'),path.join(root,'tests/model-compat.test.mjs')],{stdio:'inherit',env:process.env});
+  const child=spawn(process.execPath,['--test',path.join(root,'tests/config.test.mjs'),path.join(root,'tests/images.test.mjs'),path.join(root,'tests/runtime.test.mjs'),path.join(root,'tests/model-compat.test.mjs'),path.join(root,'tests/guidance.test.mjs')],{stdio:'inherit',env:process.env});
   child.on('exit',code=>process.exit(code??1));
 } else if(args[0]==='help'||args[0]==='--help') {
   console.log('Unsaddled DSH 0.1.0\n\nunsaddled                 Launch the English control panel and chat\nunsaddled --no-open       Run without opening a browser\nunsaddled config          Print configuration without credentials\nunsaddled dump            Inspect the composed DSH configuration\nunsaddled test            Run offline configuration tests\n\nUNSADDLED_HOME overrides the independent data directory.\nUNSADDLED_DSH_APP overrides the DSH application path.');
