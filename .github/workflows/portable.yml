@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.platform == 'windows' && '[{"target":"windows","runner":"windows-2025"}]' || inputs.platform == 'linux' && '[{"target":"linux","runner":"ubuntu-24.04"}]' || inputs.platform == 'macos' && '[{"target":"macos","runner":"macos-15"}]' || '[{"target":"macos","runner":"macos-15"},{"target":"windows","runner":"windows-2025"},{"target":"linux","runner":"ubuntu-24.04"}]') }}
+        include: ${{ fromJSON(inputs.platform == 'windows' && '[{"target":"windows","runner":"windows-2025"}]' || inputs.platform == 'linux' && '[{"target":"linux","runner":"ubuntu-24.04"}]' || inputs.platform == 'macos' && '[{"target":"macos","runner":"macos-26"}]' || '[{"target":"macos","runner":"macos-26"},{"target":"windows","runner":"windows-2025"},{"target":"linux","runner":"ubuntu-24.04"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
       PYTHONUTF8: '1'
@@ -77,3 +77,4 @@ jobs:
       - name: Upload release downloads
         shell: bash
         run: gh release upload v0.1.0 downloads/* --clobber
+
