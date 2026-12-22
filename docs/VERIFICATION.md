@@ -4,7 +4,7 @@ Verification date: 2026-12-22. Upstream runtime: DSH 0.2.1-rc.5.
 
 ## Core and local service
 
-Fourteen automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
+Fifteen automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
 
 The service integration check validates authenticated startup, browser boot assets and brand loading, module changes and engine restarts, restoring defaults, rejection of foreign-origin state changes and clean shutdown. No model request is sent. Bundled Node and standard-library Python run independently of the original DeepSeek Harness installation.
 
@@ -43,3 +43,5 @@ The desktop icon check imports the bundled artwork as a custom image, verifies 1
 The composer plugin uses an explicit pinned input seat immediately after the permission selector. The build fails if the expected upstream layout is absent. The desktop test measures that Skills and Full access share a row and that Skills follows the permission button. Chat fills the native window without a separate top toolbar. Application settings are reached from Settings → General → Appearance & skills or File → App settings.
 
 The optional terminal shortcut defaults off. The desktop check enables it from application settings, opens the real right-sidebar terminal, waits for xterm to mount and enters a harmless echo command. Core checks also execute a real PTY command independently. The terminal screenshot is retained for inspection.
+
+Settings preservation is verified with a model-provider secret sentinel and a tagged custom entry in the profile regression test. The service integration test writes a real upstream General settings override, applies full-length skills, changes modules and restores managed defaults, then checks that the upstream settings and a pre-migration backup remain. Managed Unsaddled entries continue to follow the control panel.
