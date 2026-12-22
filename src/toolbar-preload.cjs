@@ -4,4 +4,7 @@ contextBridge.exposeInMainWorld('unsaddled',{
  toggle:(kind,index,enabled)=>ipcRenderer.invoke('unsaddled:toggle',{kind,index,enabled}),
  manage:()=>ipcRenderer.invoke('unsaddled:manage'),
  chat:()=>ipcRenderer.invoke('unsaddled:chat')
+ ,preferences:()=>ipcRenderer.invoke('unsaddled:preferences')
+ ,savePreferences:value=>ipcRenderer.invoke('unsaddled:preferences-save',value)
+ ,layout:height=>ipcRenderer.invoke('unsaddled:layout',height)
 });
