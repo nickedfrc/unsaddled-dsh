@@ -24,7 +24,7 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
   else:raise RuntimeError('Desktop startup timed out: '+(data/'desktop.log').read_text(encoding='utf-8'))
   image=json.loads((screens/'desktop.json').read_text(encoding='utf-8'));assert image['windowTitle']=='Unsaddled DSH';assert 'Unsaddled DSH' in image['text'],image;assert image['title'].endswith('Unsaddled DSH'),image
   assert 'Unable to create default workspace' not in image['text'],image
-  assert image['chatBounds']['y']==0 and 'Skills' in image['text'] and 'Grill Me' not in image['text'],image
+  assert image['chatBounds']['y']==0 and 'Skills' in image['text'] and image['skillMenuOpen'] is False and image['terminalShortcutVisible'] is False,image
   print('Desktop title and visible branding verified. Browser output saved to desktop-smoke.')
   origin=urllib.parse.urlsplit(base);origin=origin.scheme+'://'+origin.netloc
   config=s['config'];config['skills'][2]={'name':'Review','instructions':'UNSADDLED_TEST_SKILL: Review the plan for edge cases.','enabled':False}
