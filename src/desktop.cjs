@@ -44,13 +44,14 @@ function menu(){Menu.setApplicationMenu(Menu.buildFromTemplate([
  ...(process.platform==='darwin'?[{label:product,submenu:[{role:'about'},{type:'separator'},{role:'quit'}]}]:[]),
  {label:'File',submenu:[{label:'Chat',accelerator:'CmdOrCtrl+1',click:()=>openChat().catch(error=>dialog.showErrorBox(product,error.message))},{label:'Control panel',accelerator:'CmdOrCtrl+,',click:()=>controlURL&&showPage(controlURL)},{type:'separator'},{role:'quit'}]},
  {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
- {label:'View',submenu:[{label:'Reload chat',accelerator:'CmdOrCtrl+R',click:()=>view.webContents.reload()},{label:'Force reload chat',click:()=>view.webContents.reloadIgnoringCache()},{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]},
+ {label:'View',submenu:[{label:'Reload chat',accelerator:'CmdOrCtrl+R',click:()=>view.webContents.reload()},{label:'Force reload chat',click:()=>view.webContents.reloadIgnoringCache()},{type:'separator'},{label:'Actual size',accelerator:'CmdOrCtrl+0',click:()=>view.webContents.setZoomLevel(0)},{label:'Zoom in',accelerator:'CmdOrCtrl+=',click:()=>view.webContents.setZoomLevel(view.webContents.getZoomLevel()+0.5)},{label:'Zoom out',accelerator:'CmdOrCtrl+-',click:()=>view.webContents.setZoomLevel(view.webContents.getZoomLevel()-0.5)},{role:'togglefullscreen'}]},
  {label:'Help',submenu:[{label:'Source and downloads',click:()=>external('https://github.com/nickedfrc/unsaddled-dsh')}]}
 ]));}
 async function captureSmoke(name='desktop'){progress('capture-'+name);const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;await new Promise(r=>setTimeout(r,2500));fs.mkdirSync(folder,{recursive:true});
  progress('read-document-'+name);const snapshot=await view.webContents.executeJavaScript('({title:document.title,text:document.body.innerText})');
  const toolbarText=await window.webContents.executeJavaScript('document.body.innerText');
  progress('capture-image-'+name);fs.writeFileSync(path.join(folder,name+'.png'),(await view.webContents.capturePage()).toPNG());
+ fs.writeFileSync(path.join(folder,name+'-toolbar.png'),(await window.webContents.capturePage({x:0,y:0,width:window.getContentSize()[0],height:toolbarHeight})).toPNG());
  fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify({windowTitle:window.getTitle(),...snapshot,toolbarText,errors},null,2));
 }
 async function connect(){for(let i=0;i<180;i++){if(quitting)return;if(controlURL){try{const response=await fetch(controlURL+'api/state');const state=await response.json();if(state.state==='running'){chatURL=state.chatUrl;progress('loading-chat');await showPage(chatURL);progress('chat-loaded');await captureSmoke();return;}if(state.state==='failed'){await showPage(controlURL);return;}}catch(e){errors.push(String(e));}}await new Promise(r=>setTimeout(r,250));}await showPage(controlURL||'data:text/plain,Unsaddled%20DSH%20could%20not%20start.%20Review%20launcher.log.');}
