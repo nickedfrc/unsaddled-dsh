@@ -24,7 +24,7 @@ The icon master is a native 1254 × 1254 generated PNG. The macOS icon uses a 10
 
 ## Limits and reproduction
 
-No paid provider request, provider sign-in or model interoperability test was performed. Desktop smoke checks cover initial rendering and service behavior, rather than all interactive tasks. The archives are not Apple-notarized or Windows Authenticode-signed.
+No paid provider request or provider sign-in was performed. Model protocol checks use a local mock server. Desktop smoke checks cover initial rendering and service behavior, rather than all interactive tasks. The archives are not Apple-notarized or Windows Authenticode-signed.
 
 Run `./bin/unsaddled test` for core checks. After building with `node scripts/build-desktop.cjs`, run `python3 scripts/desktop-check.py`. With a source service running, use `python3 tests/integration.py`. Set `UNSADDLED_HOME` to use an isolated data folder. Integration checks restart the chat service and restore its module settings. Run them with no active generation.
 
@@ -35,3 +35,7 @@ The guidance test runs the real DSH prompt registry. The default filter removes 
 The skill-layout migration preserves edited skills, seeds the two built-ins only into empty initial slots, and records the previous settings before migration. Toolbar preferences store visibility, pinned skills, display order and the collapsed/expanded state independently of agent settings.
 
 Each skill has Light/Medium/Heavy depth, independently persisted. The prompt-registry test verifies distinct instructions for all three depths. The desktop check selects Heavy for Grill Me, verifies the generated prompt, pins a skill and changes display order through the actual toolbar controls.
+
+The service integration check also applies five full-length 12,000-character Unicode skill instructions and checks the exact configuration roundtrip. The HTTP parser accepts up to 512 KiB and decodes streamed UTF-8 without splitting multibyte characters.
+
+The desktop icon check imports the bundled artwork as a custom image, verifies 1024-pixel dimensions and transparent outer padding, reapplies the persisted choice, then returns to the default through the actual toolbar button. It also checks that an invalid icon choice is rejected. This invokes the native icon APIs; taskbar rendering and caching remain desktop-environment dependent.
