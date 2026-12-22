@@ -20,5 +20,7 @@ test('Prompt assembly can omit upstream guidance while preserving persona, plan 
  const reduced=await ctx.systemPrompt.assemble();
  assert.deepEqual(reduced.sections.map(s=>s.name),['deployment:persona-prefix','unsaddled:custom-skills','plan:policy','deployment:persona-suffix']);assert(renderPrompt(reduced).includes('{{literal_template}}'));
  assert.equal(reduced.sections[0].text,'My persona and enabled skills.');assert.deepEqual(reduced.tools,original.tools);assert.deepEqual(reduced.contexts,original.contexts);
- await filter.dispose();const restored=await ctx.systemPrompt.assemble();assert(restored.sections.some(s=>s.name==='tool:example'));assert(restored.sections.some(s=>s.name==='harness:identity'));await skill.dispose();await core.dispose();
+ await skill.dispose();const depths=new Set();
+ for(const level of ['light','medium','heavy']){const selected=ctx.plugin(customSkills,{skills:[{name:'Review',instructions:'Review the plan.',level}]});await new Promise(setImmediate);const prompt=renderPrompt(await ctx.systemPrompt.assemble());assert(prompt.includes('Execution depth: '+level));depths.add(prompt);await selected.dispose();}assert.equal(depths.size,3);
+ await filter.dispose();const restored=await ctx.systemPrompt.assemble();assert(restored.sections.some(s=>s.name==='tool:example'));assert(restored.sections.some(s=>s.name==='harness:identity'));await core.dispose();
 });
