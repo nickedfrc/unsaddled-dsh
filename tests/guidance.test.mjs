@@ -4,9 +4,10 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {runtime} from '../src/config.mjs';
 import * as minimal from '../plugins/minimal-guidance/index.js';
+import * as customSkills from '../plugins/custom-skills/index.js';
 const load=name=>import(pathToFileURL(path.join(runtime,'node_modules',name,'lib/index.js')));
 const {Context}=await load('@deepseek-ai/cordis');
-const {SystemPrompt}=await load('@deepseek-ai/dsh-system-prompt');
+const {SystemPrompt,renderPrompt}=await load('@deepseek-ai/dsh-system-prompt');
 test('Prompt assembly can omit upstream guidance while preserving persona, plan opt-in, runtime facts and tool schemas',async()=>{
  const ctx=new Context();const core=ctx.plugin(SystemPrompt,{personaPrefix:'My persona and enabled skills.'});
  await new Promise(setImmediate);
@@ -14,9 +15,10 @@ test('Prompt assembly can omit upstream guidance while preserving persona, plan 
  ctx.systemPrompt.section({name:'plan:policy',order:110,text:'An explicitly enabled planning rule.'});
  ctx.systemPrompt.context({name:'workspace',order:10,text:'Working directory is /workspace.'});
  ctx.systemPrompt.tools(()=>({schemas:[{name:'example',description:'Read a file.',parameters:{type:'object',properties:{path:{type:'string'}}}}]}));
+ const skill=ctx.plugin(customSkills,{skills:[{name:'Review',instructions:'Keep {{literal_template}} unchanged.'}]});await new Promise(setImmediate);
  const original=await ctx.systemPrompt.assemble();const filter=ctx.plugin(minimal);await new Promise(setImmediate);
  const reduced=await ctx.systemPrompt.assemble();
- assert.deepEqual(reduced.sections.map(s=>s.name),['deployment:persona-prefix','plan:policy','deployment:persona-suffix']);
+ assert.deepEqual(reduced.sections.map(s=>s.name),['deployment:persona-prefix','unsaddled:custom-skills','plan:policy','deployment:persona-suffix']);assert(renderPrompt(reduced).includes('{{literal_template}}'));
  assert.equal(reduced.sections[0].text,'My persona and enabled skills.');assert.deepEqual(reduced.tools,original.tools);assert.deepEqual(reduced.contexts,original.contexts);
- await filter.dispose();const restored=await ctx.systemPrompt.assemble();assert(restored.sections.some(s=>s.name==='tool:example'));assert(restored.sections.some(s=>s.name==='harness:identity'));await core.dispose();
+ await filter.dispose();const restored=await ctx.systemPrompt.assemble();assert(restored.sections.some(s=>s.name==='tool:example'));assert(restored.sections.some(s=>s.name==='harness:identity'));await skill.dispose();await core.dispose();
 });
