@@ -28,6 +28,6 @@ No paid provider request, provider sign-in or model interoperability test was pe
 
 Run `./bin/unsaddled test` for core checks. After building with `node scripts/build-desktop.cjs`, run `python3 scripts/desktop-check.py`. With a source service running, use `python3 tests/integration.py`. Set `UNSADDLED_HOME` to use an isolated data folder. Integration checks restart the chat service and restore its module settings. Run them with no active generation.
 
-The final desktop check also clicks the actual trusted-toolbar Grill Me and custom-skill switches, checks the persisted configuration and generated persona, and reopens chat after service restarts. The toolbar is isolated from the provider-rendered chat WebContentsView. Only the trusted toolbar receives its narrow IPC bridge.
+The final desktop check also clicks the actual trusted-toolbar Grill Me and custom-skill switches, checks the persisted configuration and generated prompt configuration, and reopens chat after service restarts. The toolbar is isolated from the provider-rendered chat WebContentsView. Only the trusted toolbar receives its narrow IPC bridge.
 
 The guidance test runs the real DSH prompt registry. The default filter removes upstream prompt sections, preserves the owner persona and explicit plan policy, and leaves tool schemas and runtime contexts unchanged. Removing the filter restores the upstream guidance.
