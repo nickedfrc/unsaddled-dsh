@@ -13,5 +13,7 @@
   "productName": "Unsaddled DSH",
   "devDependencies": {
     "@electron/packager": "20.3.1"
-  }
+  },
+  "author": "nickedfrc",
+  "license": "MIT"
 }
