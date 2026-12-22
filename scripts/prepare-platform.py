@@ -67,15 +67,15 @@ if platform=='win32':
 else:untar(archive,node,1)
 # Portable CPython. The standard library is included, optional packages are omitted.
 python=vendor/'python';python.mkdir(exist_ok=True)
-if platform=='win32':
- pyversion='3.12.14';file=download(f'https://www.python.org/ftp/python/{pyversion}/python-{pyversion}-embed-amd64.zip','python-windows.zip')
- with zipfile.ZipFile(file) as z:z.extractall(python)
-else:
- req=urllib.request.Request('https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest',headers={'Accept':'application/vnd.github+json'})
- if os.environ.get('GH_TOKEN'):req.add_header('Authorization','Bearer '+os.environ['GH_TOKEN'])
- release=json.load(urllib.request.urlopen(req));asset=next(a for a in release['assets'] if a['name'].startswith('cpython-3.12.') and 'x86_64-unknown-linux-gnu-install_only.tar.gz' in a['name'])
- file=download(asset['browser_download_url'],asset['name']);untar(file,python,1);pyversion=asset['name'].split('+')[0].removeprefix('cpython-')
- for site in python.glob('lib/python*/site-packages'):
-  shutil.rmtree(site);site.mkdir()
+req=urllib.request.Request('https://api.github.com/repos/astral-sh/python-build-standalone/releases/tags/20261215',headers={'Accept':'application/vnd.github+json'})
+if os.environ.get('GH_TOKEN'):req.add_header('Authorization','Bearer '+os.environ['GH_TOKEN'])
+release=json.load(urllib.request.urlopen(req))
+suffix='x86_64-pc-windows-msvc-install_only.tar.gz' if platform=='win32' else 'x86_64-unknown-linux-gnu-install_only.tar.gz'
+asset=next(a for a in release['assets'] if a['name'].startswith('cpython-3.12.16+') and a['name'].endswith(suffix))
+file=download(asset['browser_download_url'],asset['name'])
+if asset.get('digest'):assert 'sha256:'+hashlib.sha256(file.read_bytes()).hexdigest()==asset['digest']
+untar(file,python,1);pyversion='3.12.16'
+for site in list(python.glob('lib/python*/site-packages'))+list(python.glob('Lib/site-packages')):
+ shutil.rmtree(site);site.mkdir()
 lock=json.loads((vendor/'runtime-lock.json').read_text());lock.update(platform=platform,arch=arch,python=pyversion,imageBackend='jimp-png-jpeg-gif');(vendor/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
 print('Prepared',target,arch,'Node',version,'Python',pyversion)
