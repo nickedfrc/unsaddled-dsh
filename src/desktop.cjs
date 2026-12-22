@@ -1,4 +1,4 @@
-const {app,BrowserWindow,WebContentsView,Menu,shell,dialog,ipcMain}=require('electron');
+const {app,BrowserWindow,WebContentsView,Menu,shell,dialog,ipcMain,nativeImage}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
 const {spawn}=require('node:child_process');
@@ -9,6 +9,7 @@ const data=process.env.UNSADDLED_HOME||path.join(app.getPath('appData'),product)
 app.setPath('userData',data);
 if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR)app.disableHardwareAcceleration();
 const root=path.resolve(__dirname,'..');
+const icons=require('./icon-settings.cjs')(nativeImage,data,path.join(root,'assets/icon-macos.png'),image=>{if(process.platform==='darwin')app.dock.setIcon(image);else if(window&&!window.isDestroyed())window.setIcon(image);});
 let window,view,child,controlURL,chatURL,quitting=false,owned=false,toolbarHeight=53;
 function resizeView(){if(window&&!window.isDestroyed()&&view){const [width,height]=window.getContentSize();view.setBounds({x:0,y:toolbarHeight,width,height:Math.max(1,height-toolbarHeight)});}}
 const errors=[];
@@ -37,6 +38,9 @@ function registerToolbar(){
  handle('unsaddled:chat',openChat);
  handle('unsaddled:preferences',()=>toolbarSettings.read(data));
  handle('unsaddled:preferences-save',value=>toolbarSettings.save(data,value));
+ handle('unsaddled:icon-state',()=>icons.state());
+ handle('unsaddled:icon-select',style=>icons.select(style));
+ handle('unsaddled:icon-import',async()=>{const result=await dialog.showOpenDialog(window,{title:'Choose application icon',properties:['openFile'],filters:[{name:'PNG or JPEG image',extensions:['png','jpg','jpeg']}]});return result.canceled?icons.state():icons.importFile(result.filePaths[0]);});
  handle('unsaddled:layout',height=>{if(!Number.isInteger(height)||height<48||height>420)throw Error('Invalid toolbar height.');toolbarHeight=height;resizeView();});
 }
 async function stop(){if(controlURL&&owned){try{await fetch(controlURL+'api/quit',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});}catch{child?.kill();}}else{child?.kill();}}
@@ -59,6 +63,7 @@ async function boot(){
  progress('boot');
  fs.mkdirSync(data,{recursive:true,mode:0o700});
  window=new BrowserWindow({width:1280,height:860,minWidth:900,minHeight:620,title:product,show:true,icon:path.join(root,'assets/icon.png'),backgroundColor:'#101514',webPreferences:{preload:path.join(root,'src/toolbar-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+ icons.restore();
  view=new WebContentsView({webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});window.contentView.addChildView(view);progress('view-created');
  window.on('resize',resizeView);resizeView();
  window.on('closed',()=>{if(!view.webContents.isDestroyed())view.webContents.close();});
@@ -80,6 +85,17 @@ async function boot(){
  child.on('error',error=>{errors.push(error.message);dialog.showErrorBox(product,error.message);app.quit();});
  child.on('exit',code=>{log.end();if(quitting)return;if(code===0){if(owned)app.quit();}else{dialog.showErrorBox(product,'The workspace could not start. Review launcher.log in '+data);app.quit();}});
  await connect();progress('connected');
+ if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-icons');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
+  const original=icons.state();if(original.style!=='default'||original.hasCustom)throw Error('Expected isolated default icon.');
+  const imported=icons.importFile(path.join(root,'assets/icon.png'));if(imported.style!=='custom'||!imported.hasCustom)throw Error('Custom icon was not selected.');
+  const restored=icons.restore();if(restored.style!=='custom')throw Error('Icon preference was not restored.');
+  const record=JSON.parse(fs.readFileSync(path.join(data,'icon.json'),'utf8')),icon=nativeImage.createFromPath(path.join(data,'icons',record.customFile));if(icon.getSize().width!==1024||icon.toBitmap()[3]!==0)throw Error('Custom icon geometry is invalid.');
+  await window.webContents.executeJavaScript(`(async()=>{if(document.querySelector('#customize').getAttribute('aria-expanded')!=='true')document.querySelector('#customize').click();await window.refreshIcon();})()`);
+  await captureSmoke('appearance');
+  await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#icon-default').click();for(let i=0;i<30;i++){if((await window.unsaddled.iconState()).style==='default')return;await new Promise(r=>setTimeout(r,100));}throw Error('Default icon was not restored.');})()`);
+  let rejected=false;try{icons.select('../escape');}catch{rejected=true;}if(!rejected)throw Error('Invalid icon choice accepted.');
+  fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'icons.json'),JSON.stringify({imported:imported.style,restored:restored.style,selected:icons.state().style,hasCustom:icons.state().hasCustom,size:icon.getSize()}));
+ }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-switches');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
   await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#skills-toggle').click();for(const [selector,ready] of [['#skill-1',s=>s.skills[1].enabled],['#skill-2',s=>s.skills[2].enabled]]){let enabled=false;for(let i=0;i<150;i++){if(!document.querySelector(selector).disabled){enabled=true;break;}await new Promise(r=>setTimeout(r,100));}if(!enabled)throw Error('Switch stayed disabled: '+selector);document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}const depth=document.querySelector('#depth-1');depth.value='heavy';depth.dispatchEvent(new Event('change',{bubbles:true}));let changed=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if((await window.unsaddled.state()).skills[1].level==='heavy'&&!document.querySelector('#depth-1').disabled){changed=true;break;}}if(!changed)throw Error('Depth did not apply.');document.querySelector('#customize').click();document.querySelector('#pin-options input').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).pins[0])break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#pin-options .pin-row button:last-child').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).order[0]===1)break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#customize').click();})()`);
