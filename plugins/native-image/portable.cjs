@@ -12,7 +12,9 @@ class PortableImage {
   const image=await Jimp.read(this.data);const format=image.mime?.split('/')[1];
   if(!['png','jpeg','gif'].includes(format))throw Error('This portable backend supports PNG, JPEG and GIF.');
   const hasAlpha=format==='png'?[4,6].includes(this.data[25])||this.data.includes(Buffer.from('tRNS')):format==='gif';
-  return {format,width:image.bitmap.width,height:image.bitmap.height,hasAlpha,space:'srgb',depth:'uchar',pages:1};
+  const info={format,width:image.bitmap.width,height:image.bitmap.height,hasAlpha,space:'srgb',depth:'uchar',pages:1};
+  if(['Exif','iCCP','eXIf','tEXt','iTXt','zTXt'].some(tag=>this.data.includes(Buffer.from(tag))))info.exif=true;
+  return info;
  }
  async toBuffer(options={}){
   const image=await Jimp.read(this.data);const source=this.options.resize||{};
