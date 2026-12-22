@@ -9,6 +9,11 @@ def call(route,body=None,origin=control_origin):
  req=urllib.request.Request(base+'/api/'+route,data=data,headers={'Content-Type':'application/json','Origin':origin})
  with urllib.request.urlopen(req,timeout=45) as r:return json.load(r)
 s=call('state');original=s['config']
+mail=call('mail');assert mail['connected'] is False and mail['reports'] is False and 'password' not in json.dumps(mail)
+assert call('task-status',{'id':'synthetic-event','kind':'complete','rounds':1})['accepted'] is False
+try:call('mail/settings',{'to':['reader@example.com'],'reports':True},'https://example.com');raise AssertionError('Foreign origin mailbox mutation allowed')
+except urllib.error.HTTPError as e:assert e.code==403
+print('PASS mailbox defaults, credential-free state and foreign-origin protection')
 assert urllib.request.urlopen(base+'/icon.png').status==200
 try:
  # Exercise a real upstream settings row across managed service restarts.

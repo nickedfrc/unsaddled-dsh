@@ -3,8 +3,26 @@
   "version": "0.1.0",
   "type": "module",
   "main": "index.js",
-  "exports": {".": "./index.js", "./client": "./client.js", "./package.json": "./package.json"},
-  "dsh": {"client": {"inject": ["@deepseek-ai/dsh-client-ui-renderer", "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-settings-general", "@deepseek-ai/dsh-client-ui-sidebar-terminal"], "platform": "web"}},
-  "engines": {"dsh": "0.2.1-rc.5"},
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-settings-general",
+        "@deepseek-ai/dsh-client-ui-sidebar-terminal",
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-ui-goal"
+      ],
+      "platform": "web"
+    }
+  },
+  "engines": {
+    "dsh": "0.2.1-rc.5"
+  },
   "license": "MIT"
 }

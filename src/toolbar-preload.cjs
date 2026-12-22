@@ -10,4 +10,5 @@ contextBridge.exposeInMainWorld('unsaddled',{
  ,iconState:()=>ipcRenderer.invoke('unsaddled:icon-state')
  ,selectIcon:style=>ipcRenderer.invoke('unsaddled:icon-select',style)
  ,importIcon:()=>ipcRenderer.invoke('unsaddled:icon-import')
+ ,mail:(action,value)=>ipcRenderer.invoke('unsaddled:mail',action,value)
 });

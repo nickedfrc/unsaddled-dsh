@@ -30,7 +30,7 @@ The macOS build has a local ad-hoc signature and has not been Apple-notarized. T
 
 | Module | Default | Effect |
 | --- | --- | --- |
-| DSH default guidance | Off | Suppresses upstream system-prompt guidance and Harness identity. Keeps your persona, enabled skills, explicit plan guidance, tool schemas and runtime facts. |
+| DSH default guidance | Off | Suppresses upstream system-prompt guidance and Harness identity. Keeps your persona, enabled skills, goal-tool policy, explicit plan guidance, tool schemas and runtime facts. |
 | Permission boundaries | Off | Off selects DSH Full access with tool approvals disabled. On selects workspace-write with approval requests. |
 | Plan mode | Off | Loads the DSH planning workflow and approval tools. |
 | Repeated tool reminders | Off | Adds reminders for repeated identical tool calls. |
@@ -48,9 +48,17 @@ Five instruction-based skill slots are available. Slot 1 starts as Skill Builder
 
 Switches restart the local chat service and stop active generation. Start a new chat afterward to use the updated instructions. Existing conversations can retain earlier instructions, so start a new chat for a clean switch. The skill popup displays this behavior beside the switches.
 
+## Continuous tasks and outgoing mail
+
+Choose **Continuous** beside **Skills** in the composer, enter an objective and choose a limit of 1–256 automatic rounds (32 initially). Start explicitly. The existing DSH goal driver continues the same conversation until the model marks the goal complete, the goal is blocked, or the round limit is reached. Human questions and permission requests wait for your response. The goal strip and Continuous dialog let you pause or resume. An app restart preserves the goal but requires explicit resume. The app must remain running; closing it stops work. Automatic rounds use your selected provider and may incur charges. Goal-tool policy remains available with default DSH guidance disabled so completion and stopping retain their existing semantics.
+
+Open **App settings → Outgoing mail** to connect an SMTP account with an app password, then choose recipients. TLS and STARTTLS both verify certificates. You can compose and send a message directly. This is an outgoing-mail panel, without inbox synchronization or OAuth sign-in. Reports are off by default. Enable them to send a short message on completion, failure, or a request for attention; there are no periodic reports. Reports include status and round counts, without objectives, conversation text, file contents, error details or authentication data. Your SMTP provider handles delivery to your chosen recipients. Delivery failure appears in the mail settings and does not stop the agent; reports are not retried automatically.
+
+The local app data folder stores SMTP credentials and recipient preferences in `mail.json`, without encryption. macOS/Linux restrict the file permissions; Windows uses the account's data-folder permissions. **Disconnect & delete saved account** removes that file, disables reports and cancels queued delivery. Changing recipients invalidates queued reports. An email already accepted by the SMTP provider cannot be recalled. Credentials are not added to model prompts or returned by the mailbox status API. No real recipient or account credentials are included in this repository.
+
 ## Current model interfaces
 
-Reviewed model descriptors include GPT-6.3 Astra, Claude Fable 5.2, Claude Opus/Sonnet 5.6, and Gemini Carbon/Neon. The DeepSeek `deepseek-flash` alias uses the provider's current Flash model. Configure credentials in **Settings → Models**. Availability depends on the provider and your account.
+Reviewed model descriptors include GPT-6.3 Astra, Claude Fable 5.2, Claude Opus/Sonnet 5.6, and Gemini Carbon/Neon. The DeepSeek `deepseek-flash` alias uses the provider's current Flash model. The old hardcoded `1017` UI label is disabled so the selector displays the catalog name. Configure credentials in **Settings → Models**. Availability depends on the provider and your account.
 
 Local protocol tests exercise the real DSH adapter against a mock HTTP server for text streaming, tool calls and provider errors. They do not establish real-account access or paid-generation behavior. See [docs/MODEL-COMPATIBILITY.md](docs/MODEL-COMPATIBILITY.md) for dated sources, tested routes and limits.
 

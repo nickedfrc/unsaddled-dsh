@@ -4,7 +4,7 @@ Verification date: 2026-12-22. Upstream runtime: DSH 0.2.1-rc.5.
 
 ## Core and local service
 
-Fifteen automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
+Twenty-three automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
 
 The service integration check validates authenticated startup, browser boot assets and brand loading, module changes and engine restarts, restoring defaults, rejection of foreign-origin state changes and clean shutdown. No model request is sent. Bundled Node and standard-library Python run independently of the original DeepSeek Harness installation.
 
@@ -30,7 +30,7 @@ Run `./bin/unsaddled test` for core checks. After building with `node scripts/bu
 
 The final desktop check also clicks the actual composer Grill Me and custom-skill switches, checks the persisted configuration and generated prompt configuration, and reopens chat after service restarts. The local application settings page is isolated from the chat WebContentsView. Its image picker stays in the trusted settings page. The composer receives a separate narrow skill bridge; main-process handlers accept calls only from the current local chat main frame. The bridge exposes skill metadata, switches, depth, expansion and the Manage skills navigation, without generic filesystem or control-server access.
 
-The guidance test runs the real DSH prompt registry. The default filter removes upstream prompt sections, preserves the owner persona and explicit plan policy, and leaves tool schemas and runtime contexts unchanged. Removing the filter restores the upstream guidance.
+The guidance test runs the real DSH prompt registry. The default filter removes upstream prompt sections, preserves the owner persona, goal-tool policy and explicit plan policy, and leaves tool schemas and runtime contexts unchanged. Removing the filter restores the upstream guidance.
 
 The skill-layout migration preserves edited skills, seeds the two built-ins only into empty initial slots, and records the previous settings before migration. Toolbar preferences store visibility, pinned skills, display order and the collapsed/expanded state independently of agent settings.
 
@@ -45,3 +45,11 @@ The composer plugin uses an explicit pinned input seat immediately after the per
 The optional terminal shortcut defaults off. The desktop check enables it from application settings, opens the real right-sidebar terminal, waits for xterm to mount and enters a harmless echo command. Core checks also execute a real PTY command independently. The terminal screenshot is retained for inspection.
 
 Settings preservation is verified with a model-provider secret sentinel and a tagged custom entry in the profile regression test. The service integration test writes a real upstream General settings override, applies full-length skills, changes modules and restores managed defaults, then checks that the upstream settings and a pre-migration backup remain. Managed Unsaddled entries continue to follow the control panel.
+
+## Continuous tasks and mail additions
+
+The packaged macOS candidate passes 23 offline tests. Continuous controls are checked against the DSH Remote service conventions: explicit creation, valid round limits, current-revision pause/resume and surfaced stale-state failures. The existing DSH goal driver owns continuation; this change adds no separate agent loop. Task-status tests cover completion, blocking, agent errors, human questions, permission requests and delegation of agentless questions.
+
+Mail tests cover opt-in reports, credential-free status, header validation, recipient changes, queued-report cancellation, disconnect during authentication, duplicate-event suppression and delivery failures. A real local TLS SMTP fixture authenticates and receives a synthetic message through bundled Python. An untrusted certificate fails; STARTTLS tests also require encryption before authentication. No real recipient was contacted. The local backend integration verifies mailbox defaults and rejects foreign-origin mailbox changes.
+
+The desktop smoke script now checks the Continuous objective dialog and the disconnected mail panel. Visual checks for these new controls are pending the platform desktop runs; earlier desktop evidence covers the base application. Real-provider generation and external SMTP-provider login remain unverified.

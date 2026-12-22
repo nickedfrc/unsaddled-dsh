@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,subprocess,os,tempfile,time,urllib.request,sys,socket
 root=Path(__file__).resolve().parents[1];meta=json.loads((root/'.build-cache/desktop-package.json').read_text(encoding='utf-8'));data=Path(tempfile.mkdtemp(prefix='unsaddled-desktop-'));screens=root/'.build-cache/desktop-smoke';screens.mkdir(exist_ok=True)
-for old in ['desktop.json','desktop.png','reopened.json','reopened.png','reopen-chat','switches.json','switches.png','test-switches','test-icons','icons.json','appearance.json','placement.json','terminal.json','test-terminal']:(screens/old).unlink(missing_ok=True)
+for old in ['desktop.json','desktop.png','reopened.json','reopened.png','reopen-chat','switches.json','switches.png','test-switches','test-icons','icons.json','appearance.json','placement.json','terminal.json','test-terminal','test-tasks','tasks.json','continuous.json','mail-settings.json']:(screens/old).unlink(missing_ok=True)
 env={**os.environ,'UNSADDLED_HOME':str(data),'UNSADDLED_DESKTOP_SMOKE_DIR':str(screens)}
 node=root/('vendor/node/node.exe' if sys.platform=='win32' else 'vendor/node/bin/node')
 config=json.loads(subprocess.check_output([str(node),'--expose-internals',str(root/'src/main.mjs'),'config'],env=env,text=True,encoding='utf-8'))
@@ -26,6 +26,13 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
   assert 'Unable to create default workspace' not in image['text'],image
   assert image['chatBounds']['y']==0 and 'Skills' in image['text'] and image['skillMenuOpen'] is False and image['terminalShortcutVisible'] is False,image
   print('Desktop title and visible branding verified. Browser output saved to desktop-smoke.')
+  (screens/'test-tasks').write_text('run',encoding='utf-8')
+  for _ in range(240):
+   if (screens/'tasks.json').exists():break
+   time.sleep(.1)
+  task_controls=json.loads((screens/'tasks.json').read_text(encoding='utf-8'))
+  assert task_controls=={'task':{'roundLimit':32,'startsDisabled':True},'mail':{'connected':False,'reports':False}},task_controls
+  print('Continuous objective dialog and disconnected mailbox defaults verified without model or email requests.')
   origin=urllib.parse.urlsplit(base);origin=origin.scheme+'://'+origin.netloc
   config=s['config'];config['skills'][2]={'name':'Review','instructions':'UNSADDLED_TEST_SKILL: Review the plan for edge cases.','enabled':False}
   req=urllib.request.Request(base+'api/apply',data=json.dumps(config).encode(),headers={'Content-Type':'application/json','Origin':origin});urllib.request.urlopen(req,timeout=30).read()

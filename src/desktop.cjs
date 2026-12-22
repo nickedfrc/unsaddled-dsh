@@ -12,7 +12,7 @@ const root=path.resolve(__dirname,'..');
 const icons=require('./icon-settings.cjs')(nativeImage,data,path.join(root,'assets/icon-macos.png'),image=>{if(process.platform==='darwin')app.dock.setIcon(image);else if(window&&!window.isDestroyed())window.setIcon(image);});
 let window,view,child,controlURL,chatURL,quitting=false,owned=false,settingsVisible=false;
 function resizeView(){if(window&&!window.isDestroyed()&&view){const [width,height]=window.getContentSize();view.setBounds({x:0,y:0,width,height});}}
-function openSettings(){settingsVisible=true;if(view)view.setVisible(false);window?.webContents.focus();}
+function openSettings(){settingsVisible=true;if(view)view.setVisible(false);window?.webContents.focus();window?.webContents.executeJavaScript('window.refreshMail?.()').catch(()=>{});}
 function resumeChat(){settingsVisible=false;if(view){view.setVisible(true);view.webContents.focus();}}
 const errors=[];
 function progress(stage,error){const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,'startup.json'),JSON.stringify({stage,error:error?.stack||error?.message||null},null,2));}
@@ -42,6 +42,13 @@ function registerToolbar(){
  handle('unsaddled:preferences-save',value=>toolbarSettings.save(data,value));
  handle('unsaddled:icon-state',()=>icons.state());
  handle('unsaddled:icon-select',style=>icons.select(style));
+ handle('unsaddled:mail',async(action,value)=>{
+  if(!['state','login','settings','send','disconnect'].includes(action))throw Error('Invalid mailbox action.');
+  if(!controlURL)throw Error('Workspace is starting.');
+  const options=action==='state'?{}:{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:JSON.stringify(value||{})};
+  const response=await fetch(controlURL+'api/mail'+(action==='state'?'':'/'+action),{...options,signal:AbortSignal.timeout(30000)});
+  const result=await response.json();if(!response.ok)throw Error(result.error);return result;
+ });
  handle('unsaddled:icon-import',async()=>{const result=await dialog.showOpenDialog(window,{title:'Choose application icon',properties:['openFile'],filters:[{name:'PNG or JPEG image',extensions:['png','jpg','jpeg']}]});return result.canceled?icons.state():icons.importFile(result.filePaths[0]);});
  const skillHandle=(channel,fn)=>ipcMain.handle(channel,(event,...args)=>{
   if(event.sender!==view.webContents||event.senderFrame!==view.webContents.mainFrame||!chatURL||new URL(event.senderFrame.url).origin!==new URL(chatURL).origin)throw Error('Skill request denied.');
@@ -99,6 +106,14 @@ async function boot(){
  child.on('error',error=>{errors.push(error.message);dialog.showErrorBox(product,error.message);app.quit();});
  child.on('exit',code=>{log.end();if(quitting)return;if(code===0){if(owned)app.quit();}else{dialog.showErrorBox(product,'The workspace could not start. Review launcher.log in '+data);app.quit();}});
  await connect();progress('connected');
+ if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-tasks');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
+  resumeChat();await view.webContents.executeJavaScript("document.querySelector('#composer-continuous-toggle').click()");
+  const task=await view.webContents.executeJavaScript(`(async()=>{for(let i=0;i<100;i++){const popup=document.querySelector('[role=dialog][aria-label="Continuous task"]');if(popup&&!popup.innerText.includes('Updating…')){const error=popup.querySelector('[role=alert]');if(error)throw Error(error.textContent);const start=popup.querySelector('#continuous-start'),rounds=popup.querySelector('#continuous-rounds');if(!start||!start.disabled||Number(rounds?.value)!==32)throw Error('Continuous task defaults are invalid.');return {roundLimit:32,startsDisabled:true};}await new Promise(r=>setTimeout(r,100));}throw Error('Continuous task popup did not load.');})()`);
+  await captureSmoke('continuous');view.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});view.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+  openSettings();await window.webContents.executeJavaScript('window.refreshMail()');
+  const mail=await window.webContents.executeJavaScript(`(()=>{const section=document.querySelector('#mailbox');section.scrollIntoView();if(document.querySelector('#mail-login').hidden||!document.querySelector('#mail-connected').hidden||document.querySelector('#mail-reports').checked)throw Error('Mailbox defaults are invalid.');return {connected:false,reports:false};})()`);
+  await captureSmoke('mail-settings');resumeChat();fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'tasks.json'),JSON.stringify({task,mail}));
+ }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-icons');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
   const original=icons.state();if(original.style!=='default'||original.hasCustom)throw Error('Expected isolated default icon.');
   const holiday=icons.select('holiday');if(holiday.style!=='holiday'||icons.restore().style!=='holiday')throw Error('Christmas whale selection was not restored.');

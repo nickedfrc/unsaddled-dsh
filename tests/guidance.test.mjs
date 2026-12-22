@@ -12,13 +12,14 @@ test('Prompt assembly can omit upstream guidance while preserving persona, plan 
  const ctx=new Context();const core=ctx.plugin(SystemPrompt,{personaPrefix:'My persona and enabled skills.'});
  await new Promise(setImmediate);
  ctx.systemPrompt.section({name:'tool:example',order:100,text:'An upstream behavioral rule.'});
+ ctx.systemPrompt.section({name:'tool:goal',order:105,text:'Goal state and continuation policy.'});
  ctx.systemPrompt.section({name:'plan:policy',order:110,text:'An explicitly enabled planning rule.'});
  ctx.systemPrompt.context({name:'workspace',order:10,text:'Working directory is /workspace.'});
  ctx.systemPrompt.tools(()=>({schemas:[{name:'example',description:'Read a file.',parameters:{type:'object',properties:{path:{type:'string'}}}}]}));
  const skill=ctx.plugin(customSkills,{skills:[{name:'Review',instructions:'Keep {{literal_template}} unchanged.'}]});await new Promise(setImmediate);
  const original=await ctx.systemPrompt.assemble();const filter=ctx.plugin(minimal);await new Promise(setImmediate);
  const reduced=await ctx.systemPrompt.assemble();
- assert.deepEqual(reduced.sections.map(s=>s.name),['deployment:persona-prefix','unsaddled:custom-skills','plan:policy','deployment:persona-suffix']);assert(renderPrompt(reduced).includes('{{literal_template}}'));
+ assert.deepEqual(reduced.sections.map(s=>s.name),['deployment:persona-prefix','unsaddled:custom-skills','tool:goal','plan:policy','deployment:persona-suffix']);assert(renderPrompt(reduced).includes('{{literal_template}}'));
  assert.equal(reduced.sections[0].text,'My persona and enabled skills.');assert.deepEqual(reduced.tools,original.tools);assert.deepEqual(reduced.contexts,original.contexts);
  await skill.dispose();const depths=new Set();
  for(const level of ['light','medium','heavy']){const selected=ctx.plugin(customSkills,{skills:[{name:'Review',instructions:'Review the plan.',level}]});await new Promise(setImmediate);const prompt=renderPrompt(await ctx.systemPrompt.assemble());assert(prompt.includes('Execution depth: '+level));depths.add(prompt);await selected.dispose();}assert.equal(depths.size,3);

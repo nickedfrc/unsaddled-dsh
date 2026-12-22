@@ -5,6 +5,6 @@ export const inject=['systemPrompt'];
 export function apply(ctx){
  ctx.on('system-prompt/assemble',async(_assembly,_context,next)=>{
   const assembled=await next();
-  return {...assembled,sections:assembled.sections.filter(section=>['deployment:persona-prefix','deployment:persona-suffix','unsaddled:custom-skills','plan:policy'].includes(section.name))};
+  return {...assembled,sections:assembled.sections.filter(section=>['deployment:persona-prefix','deployment:persona-suffix','unsaddled:custom-skills','plan:policy','tool:goal'].includes(section.name))};
  });
 }
