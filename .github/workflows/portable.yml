@@ -54,14 +54,14 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build the desktop application
         run: node scripts/build-desktop.cjs
+      - name: Check the desktop window and visible branding
+        if: matrix.target != 'linux'
+        run: python scripts/desktop-check.py
       - name: Package desktop download
         run: python scripts/package-desktop.py
       - name: Install the Linux desktop package
         if: matrix.target == 'linux'
         run: sudo apt-get install -y ./downloads/Unsaddled-DSH-v0.1.0-Linux-x64.deb
-      - name: Check the desktop window and visible branding
-        if: matrix.target != 'linux'
-        run: python scripts/desktop-check.py
       - name: Check the Linux desktop window and visible branding
         if: matrix.target == 'linux'
         env:
