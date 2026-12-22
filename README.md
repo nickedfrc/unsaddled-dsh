@@ -41,7 +41,7 @@ The macOS build has a local ad-hoc signature and has not been Apple-notarized. T
 
 Change these in the control panel and click **Apply & restart**. This stops the chat server and active generation. Open a new chat session afterward to use the updated preset and default permissions. Existing sessions retain their recorded state. Their permission selector can change permissions within that session.
 
-The filesystem, shell, MCP, skills, web, compaction and delegation capabilities remain available. Tool schemas and operational instructions are supplied by their plugins. Provider-side behavior and policies remain controlled by your selected provider. Product analytics stays disabled.
+The filesystem, shell, MCP, skills, web, compaction and delegation capabilities remain available. Tool parameter schemas and descriptions remain available when DSH system-prompt guidance is off. Provider-side behavior and policies remain controlled by your selected provider. Product analytics stays disabled.
 
 ## Custom skills
 
