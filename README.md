@@ -44,9 +44,9 @@ The filesystem, shell, MCP, skills, web, compaction and delegation capabilities 
 
 ## Custom skills
 
-Five instruction-based skill slots are available. Slot 1 starts as Skill Builder, which helps draft reusable SKILL.md instructions; slot 2 starts as Grill Me, which pressure-tests a plan. Slots 3–5 start empty. All skills are off by default, and every slot is editable. Each has a name, up to 12,000 characters of instructions and an independent switch. Empty slots stay disabled until you add instructions. Importing `SKILL.md` imports its text; it does not install additional scripts or resource folders. Skill text stays in your application data folder and is added to the model prompt only while its switch is enabled.
+Five instruction-based skill slots are available. Slot 1 starts as Skill Builder, which helps draft reusable SKILL.md instructions; slot 2 starts as Grill Me, which pressure-tests a plan. Slots 3–5 start empty. All skills are off by default, and every slot is editable. Each has a name, up to 12,000 characters of instructions, an independent switch and a Light / Medium / Heavy depth selector. Medium is the default. Depth controls how briefly or thoroughly the skill works; it does not change the selected model or its API reasoning settings. Empty slots stay disabled until you add instructions. Importing `SKILL.md` imports its text; it does not install additional scripts or resource folders. Skill text stays in your application data folder and is added to the model prompt only while its switch is enabled.
 
-Switches restart the local chat service and stop active generation. Start a new chat afterward to use the updated instructions. Existing sessions keep their recorded prompts. The toolbar displays this behavior beside the switches.
+Switches restart the local chat service and stop active generation. Start a new chat afterward to use the updated instructions. Existing conversations can retain earlier instructions, so start a new chat for a clean switch. The toolbar displays this behavior beside the switches.
 
 ## Current model interfaces
 
