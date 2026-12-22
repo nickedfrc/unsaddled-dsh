@@ -2,22 +2,29 @@
 
 An English macOS agent workspace with a concise persona, independent data and optional policy modules. It includes a pinned DeepSeek Harness runtime, Node.js, pnpm and standard-library Python.
 
-[**Download for Apple Silicon Macs**](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-macOS-arm64.zip) · [Releases](https://github.com/nickedfrc/unsaddled-dsh/releases)
+## Download
+
+| Platform | Download |
+| --- | --- |
+| macOS, Apple Silicon | [macOS ZIP](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-macOS-arm64.zip) |
+| Windows, x64 | [Windows ZIP](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-Windows-x64.zip) |
+| Linux, x64 | [Linux tar.gz](https://github.com/nickedfrc/unsaddled-dsh/releases/latest/download/Unsaddled-DSH-v0.1.0-Linux-x64.tar.gz) |
+
+[All releases and checksums](https://github.com/nickedfrc/unsaddled-dsh/releases)
 
 ![Unsaddled DSH icon](assets/icon-preview.png)
 
 ## Install
 
-1. Download and unzip the macOS archive.
-2. Move **Unsaddled DSH.app** into your Applications folder.
-3. Open the app and choose **Open control panel**.
-4. Click **Open chat** and configure a model provider through **Settings**.
+- **macOS** — unzip the archive, move **Unsaddled DSH.app** into Applications and open it. The build targets Apple Silicon and macOS 14 or later.
+- **Windows** — extract the entire folder and open **UnsaddledDSH.exe**. Keep the accompanying `app` directory next to the executable. The build targets x64 Windows.
+- **Linux** — extract the archive and run `./UnsaddledDSH` from its folder. Keep the accompanying `app` directory. The automated build targets Ubuntu 24.04 x64 and uses the official glibc Node distribution.
 
-The v0.1.0 binary supports **Apple Silicon, macOS 14 or later**. You do not need to install DSH, Node.js, pnpm or Python separately. Model inference uses your configured provider's API. Model weights are not bundled.
+The launcher opens the English local control panel in your browser. Click **Open chat** and configure a model provider through **Settings**. Use **Quit app** in the control panel to stop a portable launcher and its services. On macOS, quitting the native app also stops its owned services.
 
-The app has a local ad-hoc signature and has not been Apple-notarized. macOS may require approval through **System Settings → Privacy & Security** after the first attempt to open a downloaded copy. The checksum file alongside the release lets you verify the archive.
+You do not need to install DSH, Node.js, pnpm or Python separately. Model inference uses your configured provider's API. Model weights are not bundled. A desktop browser is required. Linux browser opening uses the desktop's `xdg-open` command, and the local URL is also available in the log.
 
-A native Swift window manages local services. The control panel and chat run in your default browser. Keep the app open while you work, then quit it to stop its owned services.
+The macOS build has a local ad-hoc signature and has not been Apple-notarized. The Windows launcher has no Authenticode signature. macOS or Windows may require an explicit decision before opening a downloaded build. Check the accompanying archive checksum and source if needed.
 
 ## Optional modules
 
@@ -37,9 +44,9 @@ The filesystem, shell, MCP, skills, web, compaction and delegation capabilities 
 
 ## Independent runtime and data
 
-The app carries a fixed DSH **0.2.1-rc.5** runtime with Node **24.21.0**, Python **3.12.14** and pnpm **11.28.5**. Installing or updating the original DSH application does not replace this runtime. Unsaddled DSH has no automatic runtime updater. Security fixes and compatibility improvements can still require a new release.
+The app carries a fixed DSH **0.2.1-rc.5** runtime with Node **24.21.0** and pnpm **11.28.5**. Bundled Python versions are recorded in each archive’s `vendor/runtime-lock.json`. Installing or updating the original DSH application does not replace this runtime. Unsaddled DSH has no automatic runtime updater. Security fixes and compatibility improvements can still require a new release.
 
-Data is stored in `~/Library/Application Support/Unsaddled DSH`. Existing DSH credentials and conversations are not imported. The default workspace is inside that data folder. Choose another existing directory in the control panel if needed.
+Data is stored in `~/Library/Application Support/Unsaddled DSH` on macOS, `%APPDATA%\Unsaddled DSH` on Windows, and the XDG configuration directory’s `Unsaddled DSH` folder on Linux (normally `~/.config/Unsaddled DSH`). Existing DSH credentials and conversations are not imported. The default workspace is inside that data folder. Choose another existing directory in the control panel if needed.
 
 The control panel and chat bind to `127.0.0.1`, on ports 3181 and 3180 by default. Authentication tokens are generated locally. Do not share authenticated URLs or commit data folders.
 
@@ -48,12 +55,13 @@ The control panel and chat bind to `127.0.0.1`, on ports 3181 and 3180 by defaul
 - The release uses macOS ImageIO for image inspection, resizing and normalization. Transparent images normalize to PNG and opaque images to JPEG. It excludes Sharp/libvips.
 - The optional LibreOffice preview engine and local SenseVoice speech-transcription engine are excluded. PDF and normal file previews remain available. Python document libraries can be installed for a task when needed.
 - Bundled Python contains its standard library. Optional scientific and document packages are not preinstalled.
-- The binary release supports Apple Silicon. Intel and other platforms have not been validated.
+- The release targets Apple Silicon macOS and x64 Windows/Linux. Other architectures are not included.
+- Windows/Linux use the portable Jimp image backend for PNG, JPEG and GIF. WebP input is currently available in the macOS backend only. Interactive desktop behavior needs validation beyond headless CI checks.
 - No paid provider request was made during testing. Configure your provider to use model generation.
 
 ## Build from source
 
-Building requires Apple Command Line Tools, Python 3 and a local DSH 0.2.1-rc.5 installation as the source for the pinned runtime. These are build requirements. End users receive the prepared runtime in the app.
+Building the macOS app requires Apple Command Line Tools, Node/npm, Python 3 and a local DSH 0.2.1-rc.5 installation as the source for the pinned runtime. These are build requirements. End users receive the prepared runtime in the app.
 
 ~~~sh
 ./scripts/prepare-standalone.sh
@@ -65,6 +73,8 @@ Building requires Apple Command Line Tools, Python 3 and a local DSH 0.2.1-rc.5 
 The preparation script extracts the DSH package tree, excludes optional engines, copies Node/pnpm/standard-library Python, collects license notices and installs the native image backend. It also creates the rounded, padded legacy macOS icon. The app build targets the current Mac's architecture and applies an ad-hoc signature.
 
 `vendor/` and application data are excluded from Git. [docs/runtime-lock.json](docs/runtime-lock.json) records the pinned components. [docs/npm-packages.json](docs/npm-packages.json) and [docs/npm-notices.txt](docs/npm-notices.txt) document the bundled JavaScript package notices.
+
+The Windows/Linux workflow prepares platform-native Node modules and Python on the corresponding runner, then tests and packages the launcher. The core archive attached to the release is its pinned build input.
 
 ## Development commands
 
