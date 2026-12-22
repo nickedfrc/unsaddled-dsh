@@ -10,7 +10,7 @@ import {runtime} from '../src/config.mjs';
 import {Mailbox} from '../src/mail.mjs';
 const load=name=>import(pathToFileURL(path.join(runtime,'node_modules',name,'lib/index.js')));
 const tick=()=>new Promise(setImmediate);
-async function fixture(t,{enabled=false}={}){
+async function fixture(t,{enabled=false,summaries=false}={}){
  const {Context}=await load('@deepseek-ai/cordis');
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'unsaddled-approval-')),messages=[];
  const delivered=Promise.withResolvers(),mailbox=new Mailbox(home,async request=>{if(request.action==='inbox')return {cursor:{validity:'1',next:1},messages:[]};if(request.action==='send'){messages.push(request);delivered.resolve(request);}});
@@ -19,7 +19,7 @@ async function fixture(t,{enabled=false}={}){
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));process.env.UNSADDLED_STATUS_URL='http://127.0.0.1:'+server.address().port+'/EXAMPLE/api/task-status';
  t.after(async()=>{await ctx.fiber.dispose();mailbox.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));fs.rmSync(home,{recursive:true,force:true});if(oldEndpoint===undefined)delete process.env.UNSADDLED_STATUS_URL;else process.env.UNSADDLED_STATUS_URL=oldEndpoint;});
  const account={host:'smtp.example.com',port:465,security:'tls',username:'user@example.com',from:'user@example.com',password:'SYNTHETIC_TEST_PASSWORD'};
- await mailbox.login(account);mailbox.settings({to:[account.from],reports:true});if(enabled)await mailbox.replySettings({enabled:true,host:'imap.example.com',port:993});
+ await mailbox.login(account);mailbox.settings({to:[account.from],reports:true,summaries});if(enabled)await mailbox.replySettings({enabled:true,host:'imap.example.com',port:993});
  let goal;ctx.provide('goals',{get:()=>goal,pause:()=>{goal={...goal,phase:'paused',revision:goal.revision+1};},resume:(_agent,ref)=>{assert.equal(ref.revision,goal.revision);goal={...goal,phase:'active',revision:goal.revision+1};}});await ctx.plugin(statusPlugin).await();
  return {ctx,mailbox,messages,delivered,account,setGoal:value=>goal=value};
 }
@@ -53,4 +53,33 @@ test('A paused goal resumes only the notified revision; later goal changes withd
  const goal={id:'synthetic-goal',revision:3,phase:'blocked',roundsStarted:2};setGoal(goal);ctx.emit('goal/changed',{agent,change:{operation:'block',goal}});
  const message=await delivered.promise;setGoal({...goal,revision:4});ctx.emit('goal/changed',{agent,change:{operation:'edit',goal:{...goal,revision:4}}});
  for(let i=0;i<30&&mailbox.replies.offers.size;i++)await tick();assert.equal(mailbox.replies.accept({from:[account.from],to:[account.from],replyTo:message.messageId,text:'继续',automatic:false}),false);
+});
+
+
+test('An ordinary completed turn sends completion mail; aborts, failures and intermediate goal rounds do not',async t=>{
+ const {ctx,mailbox,messages,setGoal}=await fixture(t),{agent}=agentFixture();ctx.provide('agents',{get:id=>id===agent.session.id?agent:undefined});
+ const emit=(type,data)=>ctx.emit('session/event',agent.session,{type,data});
+ emit('turn/start',{turn:1});emit('turn/end',{turn:1,reason:{kind:'completed'}});await mailbox.queue;
+ // The HTTP notification is asynchronous; wait for the bounded local fixture delivery.
+ for(let i=0;i<100&&messages.length<1;i++)await new Promise(resolve=>setTimeout(resolve,5));
+ assert.equal(messages.length,1);assert.equal(messages[0].subject,'DSH task complete');assert.match(messages[0].text,/Goal rounds started: 0/);
+ emit('turn/start',{turn:2});emit('turn/end',{turn:2,reason:{kind:'aborted'}});
+ emit('turn/start',{turn:3});emit('turn/end',{turn:3,reason:{kind:'error'}});
+ setGoal({id:'synthetic-goal',phase:'active',revision:1,roundsStarted:1});emit('turn/start',{turn:4});emit('turn/end',{turn:4,reason:{kind:'completed'}});
+ await new Promise(resolve=>setTimeout(resolve,30));await mailbox.queue;assert.equal(messages.length,1);
+ // A retained, completed goal does not suppress a later ordinary conversation's completion.
+ setGoal({id:'old-goal',phase:'complete',revision:2,roundsStarted:3});emit('turn/start',{turn:5});emit('turn/end',{turn:5,reason:{kind:'completed'}});
+ for(let i=0;i<100&&messages.length<2;i++)await new Promise(resolve=>setTimeout(resolve,5));assert.equal(messages.length,2);assert.match(messages[1].text,/Goal rounds started: 0/);
+});
+
+
+test('Completion mail includes an opted-in task overview and visible progress, excluding reasoning and tool arguments',async t=>{
+ const {ctx,mailbox,messages}=await fixture(t,{summaries:true}),{agent}=agentFixture();ctx.provide('agents',{get:()=>agent});
+ const emit=(type,data)=>ctx.emit('session/event',agent.session,{type,data});
+ emit('turn/start',{turn:1});
+ emit('user/message',{source:{kind:'user'},content:[{type:'text',text:'Check the synthetic calculation and report the result.'},{type:'file',content:'DO_NOT_EMAIL_ATTACHMENT'}]});
+ emit('assistant/message',{content:[{type:'reasoning',text:'DO_NOT_EMAIL_REASONING'},{type:'text',text:'The calculation is complete. The result is 2.'},{type:'tool-call',arguments:{secret:'DO_NOT_EMAIL_TOOL_ARGUMENTS'}}]});
+ emit('turn/end',{turn:1,reason:{kind:'completed'}});
+ for(let i=0;i<100&&messages.length<1;i++)await new Promise(resolve=>setTimeout(resolve,5));await mailbox.queue;
+ assert.equal(messages.length,1);assert.match(messages[0].text,/Task overview:\nCheck the synthetic calculation/);assert.match(messages[0].text,/Current stage:\nCompleted/);assert.match(messages[0].text,/The result is 2/);assert(!messages[0].text.includes('DO_NOT_EMAIL'));
 });

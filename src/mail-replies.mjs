@@ -30,7 +30,7 @@ export class ReplyControls {
    signal?.addEventListener('abort',aborted,{once:true});
    timer=setTimeout(aborted,this.expiry);timer.unref?.();
    const detail=event.action==='approval'?'Tool: '+event.toolName+'\nReason: '+(event.reason||'No reason was supplied.')+'\n\nContinue approves only this pending action once. It never changes future permissions.':'This task is paused. Continue resumes this exact task revision within its existing round budget.';
-   const text='Your DSH task needs your attention.\n\n'+detail+'\n\nReview the action in DSH before approving. Reply to this email with only 继续 or CONTINUE on the first line, or 取消 or CANCEL to stop this task.\nValid for 30 minutes while DSH remains open. Settling this request in the app or restarting DSH invalidates this reply. Paused-task offers also expire when the goal revision changes. Do not forward this email: its reply reference authorizes this one action.';
+   const text='Your DSH task needs your attention.'+(event.summaryText||'')+'\n\n'+detail+'\n\nReview the action in DSH before approving. Reply to this email with only 继续 or CONTINUE on the first line, or 取消 or CANCEL to stop this task.\nValid for 30 minutes while DSH remains open. Settling this request in the app or restarting DSH invalidates this reply. Paused-task offers also expire when the goal revision changes. Do not forward this email: its reply reference authorizes this one action.';
    // No conversation, file attachment or tool arguments are included.
    void this.send({to:[this.account.from],subject:'DSH task needs your attention',text,messageId}).then(()=>this.schedule()).catch(()=>{this.status='failed';finish('unavailable');});
   });

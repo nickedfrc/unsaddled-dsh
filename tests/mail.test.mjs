@@ -27,7 +27,7 @@ test('Mail requires an authenticated account, validates headers, and never retur
 test('Reports are opt-in, contain status without conversation data, deduplicate events, and contain delivery failures',async t=>{
  const calls=[];let fail=false;const {mailbox}=fixture(t,async request=>{calls.push(request);if(fail)throw Error('SMTP mock failure');});
  await mailbox.login(login);
- const event={id:'goal-example:complete:2',kind:'complete',rounds:2,objective:'DO_NOT_EMAIL_THIS_OBJECTIVE',chat:'DO_NOT_EMAIL_THIS_CHAT'};
+ const event={id:'goal-example:complete:2',kind:'complete',rounds:2,objective:'DO_NOT_EMAIL_THIS_OBJECTIVE',chat:'DO_NOT_EMAIL_THIS_CHAT',summary:{task:'DO_NOT_EMAIL_THIS_TASK',stage:'DO_NOT_EMAIL_THIS_STAGE',progress:'DO_NOT_EMAIL_THIS_PROGRESS'}};
  assert.equal(mailbox.notify(event),false);
  mailbox.settings({to:['reader@example.com'],reports:true});
  assert.equal(mailbox.notify(event),true);assert.equal(mailbox.notify(event),false);await mailbox.queue;assert.equal(mailbox.notify(event),false);

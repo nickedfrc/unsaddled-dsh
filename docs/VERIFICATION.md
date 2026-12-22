@@ -58,3 +58,6 @@ Feedback tests verify the message and slash-command actions, the host command re
 
 
 Reply controls are covered by synthetic self-mail tests for exact request binding, single-use decisions, sender/recipient checks, automatic-mail rejection, expiry, settings changes, mailbox UID reset and stale goal revisions. A real Cordis approval through the localhost control service proves that an email decision records `allowed-once` and closes the losing UI without changing its policy. The bundled Python transport is exercised against local TLS SMTP and IMAP servers, including certificate rejection before authentication. No real mailbox credentials are used in these fixtures.
+
+
+Ordinary completed turns also trigger completion reports. Tests exclude aborted turns and intermediate continuous-goal rounds, and verify that a retained completed Goal does not suppress later ordinary completion. Summary reports are separately opt-in and tested through Cordis, localhost HTTP and the SMTP mock: task overview, current stage and a visible-reply excerpt are included, while reasoning blocks, tool arguments and attachments are excluded.
