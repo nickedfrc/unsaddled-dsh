@@ -20,7 +20,7 @@ An English desktop agent workspace with a concise persona, independent data and 
 - **Windows** — extract the entire folder and open **UnsaddledDSH.exe**. Keep all accompanying application files next to the executable. The build targets x64 Windows.
 - **Ubuntu/Debian Linux** — download the DEB and run `sudo apt install ./Unsaddled-DSH-v0.1.0-Linux-x64.deb`, then open **Unsaddled DSH** from the application menu. The installer sets up Chromium’s sandbox helper. The portable tar.gz is available for other glibc desktop distributions, but needs a working Chromium sandbox configuration. The automated installation target is Ubuntu 24.04 x64.
 
-The application opens chat inside its own desktop window. Configure a model provider through **Settings**. Use the **Grill Me** switch at the top of the window for interview mode. Five adjacent skill switches control your custom skills. Choose **Manage skills** to name a slot, paste instructions or import a `SKILL.md` file. Use **File → Control panel** for other modules and workspace settings, and **Chat** to return. Closing or quitting the desktop application stops its owned services. Account authorization links and other external links may open your system browser.
+The application opens chat inside its own desktop window. Configure a model provider through **Settings**. Click **Skills** above chat to reveal the skill switches. The first two defaults are **Skill Builder** and **Grill Me**; three more slots are empty. All five can be edited or replaced. Choose **Manage skills** to paste instructions or import a `SKILL.md` file. **Customize toolbar** lets you pin skills, reorder them, or hide buttons. The skill row starts collapsed and your toolbar preferences persist. Use **File → Control panel** for other modules and workspace settings, and **Chat** to return. Closing or quitting the desktop application stops its owned services. Account authorization links and other external links may open your system browser.
 
 You do not need to install DSH, Node.js, pnpm or Python separately. Model inference uses your configured provider's API. Model weights are not bundled. The Electron desktop runtime is bundled. A graphical desktop session is required on Linux.
 
@@ -31,7 +31,6 @@ The macOS build has a local ad-hoc signature and has not been Apple-notarized. T
 | Module | Default | Effect |
 | --- | --- | --- |
 | DSH default guidance | Off | Suppresses upstream system-prompt guidance and Harness identity. Keeps your persona, enabled skills, explicit plan guidance, tool schemas and runtime facts. |
-| Grill Me | Off | Interviews you about a plan, one key question at a time, then produces a decision brief. |
 | Permission boundaries | Off | Off selects DSH Full access with tool approvals disabled. On selects workspace-write with approval requests. |
 | Plan mode | Off | Loads the DSH planning workflow and approval tools. |
 | Repeated tool reminders | Off | Adds reminders for repeated identical tool calls. |
@@ -45,7 +44,7 @@ The filesystem, shell, MCP, skills, web, compaction and delegation capabilities 
 
 ## Custom skills
 
-Five instruction-based skill slots are available. Each has a name, up to 12,000 characters of instructions and an independent switch. Empty slots stay disabled until you add instructions. Importing `SKILL.md` imports its text; it does not install additional scripts or resource folders. Skill text stays in your application data folder and is added to the model prompt only while its switch is enabled.
+Five instruction-based skill slots are available. Slot 1 starts as Skill Builder, which helps draft reusable SKILL.md instructions; slot 2 starts as Grill Me, which pressure-tests a plan. Slots 3–5 start empty. All skills are off by default, and every slot is editable. Each has a name, up to 12,000 characters of instructions and an independent switch. Empty slots stay disabled until you add instructions. Importing `SKILL.md` imports its text; it does not install additional scripts or resource folders. Skill text stays in your application data folder and is added to the model prompt only while its switch is enabled.
 
 Switches restart the local chat service and stop active generation. Start a new chat afterward to use the updated instructions. Existing sessions keep their recorded prompts. The toolbar displays this behavior beside the switches.
 
