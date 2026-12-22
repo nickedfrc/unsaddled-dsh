@@ -5,13 +5,13 @@ const crypto=require('node:crypto');
 // All paths stay inside this application's data directory. The renderer receives
 // previews and two named choices, never filesystem paths or a generic file API.
 module.exports=function createIconSettings(nativeImage,data,defaultFile,apply){
- const settings=path.join(data,'icon.json'),folder=path.join(data,'icons');
- function read(){try{const value=JSON.parse(fs.readFileSync(settings,'utf8'));if(!['default','custom'].includes(value.style))throw Error('Invalid icon style.');const valid=typeof value.customFile==='string'&&/^[a-f0-9]{64}\.png$/.test(value.customFile)&&fs.existsSync(path.join(folder,value.customFile));return {style:value.style==='custom'&&valid?'custom':'default',customFile:valid?value.customFile:null,label:valid?String(value.label||'Custom image').slice(0,80):''};}catch{return {style:'default',customFile:null,label:''};}}
- function imageFor(value){return nativeImage.createFromPath(value.style==='custom'?path.join(folder,value.customFile):defaultFile);}
+ const settings=path.join(data,'icon.json'),folder=path.join(data,'icons'),holidayFile=path.join(path.dirname(defaultFile),'icon-holiday-macos.png');
+ function read(){try{const value=JSON.parse(fs.readFileSync(settings,'utf8'));if(!['default','holiday','custom'].includes(value.style))throw Error('Invalid icon style.');const valid=typeof value.customFile==='string'&&/^[a-f0-9]{64}\.png$/.test(value.customFile)&&fs.existsSync(path.join(folder,value.customFile));return {style:value.style==='holiday'&&fs.existsSync(holidayFile)?'holiday':value.style==='custom'&&valid?'custom':'default',customFile:valid?value.customFile:null,label:valid?String(value.label||'Custom image').slice(0,80):''};}catch{return {style:'default',customFile:null,label:''};}}
+ function imageFor(value){return nativeImage.createFromPath(value.style==='custom'?path.join(folder,value.customFile):value.style==='holiday'?holidayFile:defaultFile);}
  function state(){const value=read();return {style:value.style,hasCustom:Boolean(value.customFile),label:value.label,preview:imageFor(value).resize({width:96,height:96,quality:'best'}).toDataURL()};}
  function persist(value){fs.mkdirSync(data,{recursive:true,mode:0o700});fs.writeFileSync(settings+'.tmp',JSON.stringify(value,null,2)+'\n',{mode:0o600});fs.renameSync(settings+'.tmp',settings);}
  function restore(){const value=read();apply(imageFor(value));return state();}
- function select(style){if(!['default','custom'].includes(style))throw Error('Invalid icon choice.');const value=read();if(style==='custom'&&!value.customFile)throw Error('Import an image first.');value.style=style;apply(imageFor(value));persist(value);return state();}
+ function select(style){if(!['default','holiday','custom'].includes(style))throw Error('Invalid icon choice.');const value=read();if(style==='holiday'&&!fs.existsSync(holidayFile))throw Error('Holiday icon is unavailable.');if(style==='custom'&&!value.customFile)throw Error('Import an image first.');value.style=style;apply(imageFor(value));persist(value);return state();}
  function importFile(filename,{activate=true,label}={}){
   const size=fs.statSync(filename).size;if(size>20*1024*1024)throw Error('Choose a PNG or JPEG smaller than 20 MB.');
   const input=fs.readFileSync(filename),png=input.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),jpeg=input[0]===255&&input[1]===216&&input[2]===255;
