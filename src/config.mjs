@@ -9,7 +9,6 @@ export const support = bundled ? path.join(root,'vendor/support') : path.join(ap
 export const home = path.resolve(process.env.UNSADDLED_HOME || path.join(root, 'data'));
 export const definitions = [
   {id:'dshGuidance', name:'DSH default guidance', description:'Include system-prompt guidance contributed by DSH tools and the Harness identity. Off keeps your persona, enabled skills and explicit plan-mode guidance; tool schemas and runtime facts remain.', enabled:false},
-  {id:'grillMe', name:'Grill Me', description:'Pressure-test a plan with one focused question at a time, recommended answers and a final decision brief.', enabled:false},
   {id:'permissions', name:'Permission boundaries', description:'Use workspace-only writes and ask when additional access is needed. Off uses DSH Full access with approvals disabled.', enabled:false},
   {id:'planning', name:'Plan mode', description:'Load the DSH planning workflow and its approval tools.', enabled:false},
   {id:'repeatReminder', name:'Repeated tool reminders', description:'Show an advisory reminder for identical repeated tool calls.', enabled:false},
@@ -20,7 +19,10 @@ export const definitions = [
 export function defaults() {
   return {version:1, workspace:path.join(home,'workspace'), port:3180, controlPort:3181,
     persona:'You are Unsaddled DSH, a coding assistant powered by {{model}}. Help the user complete their task. Respond in English unless the user requests another language.',
-    modules:Object.fromEntries(definitions.map(m=>[m.id,m.enabled])),skills:Array.from({length:5},()=>({name:'',instructions:'',enabled:false}))};
+    skillLayoutVersion:2,modules:Object.fromEntries(definitions.map(m=>[m.id,m.enabled])),skills:[
+      {name:'Skill Builder',instructions:fs.readFileSync(path.join(root,'plugins/skill-builder/PROMPT.md'),'utf8'),enabled:false},
+      {name:'Grill Me',instructions:fs.readFileSync(path.join(root,'plugins/grill-me/PROMPT.md'),'utf8'),enabled:false},
+      ...Array.from({length:3},()=>({name:'',instructions:'',enabled:false}))]};
 }
 export function validate(c) {
   if (!c || typeof c !== 'object' || c.version !== 1) throw Error('Unsupported configuration version.');
@@ -41,14 +43,20 @@ export function load() {
   fs.mkdirSync(path.join(home,'workspace'),{recursive:true});
   const p=path.join(home,'unsaddled.json');
   if(!fs.existsSync(p)) atomic(p,JSON.stringify(defaults(),null,2)+'\n');
-  const c=JSON.parse(fs.readFileSync(p,'utf8'));
+  const previous=fs.readFileSync(p,'utf8');const c=JSON.parse(previous);
   if(c.skills===undefined){c.skills=defaults().skills;atomic(p,JSON.stringify(c,null,2)+'\n');}
+  if(c.skillLayoutVersion!==2){
+    atomic(path.join(home,'unsaddled.pre-skill-layout.json'),previous);
+    const builtins=defaults().skills;for(let i=0;i<2;i++)if(!c.skills[i].name.trim()&&!c.skills[i].instructions.trim())c.skills[i]=builtins[i];
+    if(c.modules?.grillMe){const target=c.skills.find(s=>s.name==='Grill Me');if(target)target.enabled=true;}
+    if(c.modules)delete c.modules.grillMe;c.skillLayoutVersion=2;atomic(p,JSON.stringify(c,null,2)+'\n');
+  }
   if(c.modules && typeof c.modules==='object'){const merged={...defaults().modules,...c.modules};if(JSON.stringify(merged)!==JSON.stringify(c.modules)){c.modules=merged;atomic(p,JSON.stringify(c,null,2)+'\n');}}
   return validate(c);
 }
 export function save(c) {validate(c);atomic(path.join(home,'unsaddled.json'),JSON.stringify(c,null,2)+'\n');}
 export function buildPatch(c, standardText) {
-  const persona=c.persona+(c.modules.grillMe?'\n\n'+fs.readFileSync(path.join(root,'plugins/grill-me/PROMPT.md'),'utf8'):'');
+  const persona=c.persona;
   const start=standardText.indexOf('      config:\n');
   if(start<0) throw Error('This DSH runtime has an unsupported standard preset.');
   let preset='- id: preset-standard\n'+standardText.slice(start).split('\n').map(l=>l.startsWith('    ')?l.slice(4):l).join('\n');
