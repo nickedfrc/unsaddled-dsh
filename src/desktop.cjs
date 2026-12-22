@@ -101,6 +101,7 @@ async function boot(){
  await connect();progress('connected');
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-icons');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
   const original=icons.state();if(original.style!=='default'||original.hasCustom)throw Error('Expected isolated default icon.');
+  const holiday=icons.select('holiday');if(holiday.style!=='holiday'||icons.restore().style!=='holiday')throw Error('Christmas whale selection was not restored.');
   const imported=icons.importFile(path.join(root,'assets/icon.png'));if(imported.style!=='custom'||!imported.hasCustom)throw Error('Custom icon was not selected.');
   const restored=icons.restore();if(restored.style!=='custom')throw Error('Icon preference was not restored.');
   const record=JSON.parse(fs.readFileSync(path.join(data,'icon.json'),'utf8')),icon=nativeImage.createFromPath(path.join(data,'icons',record.customFile));if(icon.getSize().width!==1024||icon.toBitmap()[3]!==0)throw Error('Custom icon geometry is invalid.');
@@ -108,7 +109,16 @@ async function boot(){
   await captureSmoke('appearance');
   await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#icon-default').click();for(let i=0;i<30;i++){if((await window.unsaddled.iconState()).style==='default')return;await new Promise(r=>setTimeout(r,100));}throw Error('Default icon was not restored.');})()`);
   resumeChat();let rejected=false;try{icons.select('../escape');}catch{rejected=true;}if(!rejected)throw Error('Invalid icon choice accepted.');
-  fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'icons.json'),JSON.stringify({imported:imported.style,restored:restored.style,selected:icons.state().style,hasCustom:icons.state().hasCustom,size:icon.getSize()}));
+  fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'icons.json'),JSON.stringify({holiday:holiday.style,imported:imported.style,restored:restored.style,selected:icons.state().style,hasCustom:icons.state().hasCustom,size:icon.getSize()}));
+ }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
+ if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-terminal');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
+  openSettings();await window.webContents.executeJavaScript(`document.querySelector('#show-terminal').click()`);
+  for(let i=0;i<40&&!toolbarSettings.read(data).showTerminal;i++)await new Promise(r=>setTimeout(r,100));if(!toolbarSettings.read(data).showTerminal)throw Error('Terminal shortcut was not enabled.');resumeChat();
+  for(let i=0;i<50;i++){if(await view.webContents.executeJavaScript("Boolean(document.querySelector('#composer-terminal-toggle'))"))break;await new Promise(r=>setTimeout(r,100));}
+  await view.webContents.executeJavaScript("document.querySelector('#composer-terminal-toggle').click()");
+  let mounted=false;for(let i=0;i<150;i++){if(await view.webContents.executeJavaScript("Boolean(document.querySelector('.xterm-helper-textarea'))")){mounted=true;break;}await new Promise(r=>setTimeout(r,100));}if(!mounted)throw Error('Sidebar terminal did not mount.');
+  await view.webContents.executeJavaScript("document.querySelector('.xterm-helper-textarea').focus()");await view.webContents.insertText('echo UNSADDLED_TERMINAL_READY');view.webContents.sendInputEvent({type:'keyDown',keyCode:'Return'});view.webContents.sendInputEvent({type:'keyUp',keyCode:'Return'});
+  await captureSmoke('terminal');await view.webContents.executeJavaScript("document.querySelector('#composer-terminal-toggle').click()");
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-switches');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
