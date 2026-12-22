@@ -28,14 +28,16 @@ No paid provider request or provider sign-in was performed. Model protocol check
 
 Run `./bin/unsaddled test` for core checks. After building with `node scripts/build-desktop.cjs`, run `python3 scripts/desktop-check.py`. With a source service running, use `python3 tests/integration.py`. Set `UNSADDLED_HOME` to use an isolated data folder. Integration checks restart the chat service and restore its module settings. Run them with no active generation.
 
-The final desktop check also clicks the actual trusted-toolbar Grill Me and custom-skill switches, checks the persisted configuration and generated prompt configuration, and reopens chat after service restarts. The toolbar is isolated from the provider-rendered chat WebContentsView. Only the trusted toolbar receives its narrow IPC bridge.
+The final desktop check also clicks the actual composer Grill Me and custom-skill switches, checks the persisted configuration and generated prompt configuration, and reopens chat after service restarts. The settings toolbar is isolated from the chat WebContentsView. Its image picker stays in the trusted toolbar. The composer receives a separate narrow skill bridge; main-process handlers accept calls only from the current local chat main frame. The bridge exposes skill metadata, switches, depth, expansion and the Manage skills navigation, without generic filesystem or control-server access.
 
 The guidance test runs the real DSH prompt registry. The default filter removes upstream prompt sections, preserves the owner persona and explicit plan policy, and leaves tool schemas and runtime contexts unchanged. Removing the filter restores the upstream guidance.
 
 The skill-layout migration preserves edited skills, seeds the two built-ins only into empty initial slots, and records the previous settings before migration. Toolbar preferences store visibility, pinned skills, display order and the collapsed/expanded state independently of agent settings.
 
-Each skill has Light/Medium/Heavy depth, independently persisted. The prompt-registry test verifies distinct instructions for all three depths. The desktop check selects Heavy for Grill Me, verifies the generated prompt, pins a skill and changes display order through the actual toolbar controls.
+Each skill has Light/Medium/Heavy depth, independently persisted. The prompt-registry test verifies distinct instructions for all three depths. The desktop check selects Heavy for Grill Me, verifies the generated prompt, pins a skill and changes display order through the actual composer and settings controls.
 
 The service integration check also applies five full-length 12,000-character Unicode skill instructions and checks the exact configuration roundtrip. The HTTP parser accepts up to 512 KiB and decodes streamed UTF-8 without splitting multibyte characters.
 
 The desktop icon check imports the bundled artwork as a custom image, verifies 1024-pixel dimensions and transparent outer padding, reapplies the persisted choice, then returns to the default through the actual toolbar button. It also checks that an invalid icon choice is rejected. This invokes the native icon APIs; taskbar rendering and caching remain desktop-environment dependent.
+
+The composer plugin uses an explicit pinned input seat immediately after the permission selector. The build fails if the expected upstream layout is absent. The desktop test measures that Skills and Full access share a row and that Skills follows the permission button. No Skills button remains in the top toolbar.
