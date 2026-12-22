@@ -12,7 +12,7 @@ An English desktop agent workspace with a concise persona, independent data and 
 
 [All releases and checksums](https://github.com/nickedfrc/unsaddled-dsh/releases)
 
-![Unsaddled DSH icon](assets/icon-preview.png)
+<img src="assets/icon-preview.png" width="256" alt="Unsaddled DSH icon">
 
 ## Install
 
