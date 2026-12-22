@@ -17,6 +17,7 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
    if p.poll() is not None:raise RuntimeError('Desktop exited early ('+str(p.returncode)+'): '+(data/'desktop.log').read_text(encoding='utf-8'))
    try:
     record=json.loads((data/'control.json').read_text(encoding='utf-8'));base=record['url'];s=json.load(urllib.request.urlopen(base+'api/state'))
+    if s['state']=='failed':raise RuntimeError(s.get('detail','Backend failed.'))
     if s['state']=='running' and (screens/'desktop.json').exists():break
    except Exception:pass
    time.sleep(.25)
