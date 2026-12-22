@@ -91,7 +91,7 @@ export function prepare(c) {
   return profile;
 }
 export function childEnv(c) {
-  const env={...process.env,DSH_HOME:home,DSH_PERMISSION_MODE:c.modules.permissions?'workspace-write':'danger-full-access',ELECTRON_RUN_AS_NODE:'1'};
+  const env={...process.env,DSH_HOME:home,UNSADDLED_WORKSPACE_ROOT:c.workspace,DSH_PERMISSION_MODE:c.modules.permissions?'workspace-write':'danger-full-access',ELECTRON_RUN_AS_NODE:'1'};
   if(bundled) env.PYTHONDONTWRITEBYTECODE='1';
   if(bundled) env.PATH=[path.join(root,'vendor/node/bin'),path.join(root,'vendor/node'),path.join(root,'vendor/python/bin'),path.join(root,'vendor/python'),path.join(root,'vendor/support/bin'),env.PATH||''].join(path.delimiter);
   if(c.modules.telemetry) {delete env.DSH_TELEMETRY_DISABLED; env.DSH_TELEMETRY_MODE='FEEDBACK_ONLY';}
