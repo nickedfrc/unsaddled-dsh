@@ -20,14 +20,14 @@ async function openChat(){if(!controlURL)return;const state=await(await fetch(co
 async function controlState(){if(!controlURL)return;return (await fetch(controlURL+'api/state')).json();}
 function toolbarState(state){return {state:state.state,skills:state.config.skills.map(s=>({name:s.name,enabled:s.enabled,configured:Boolean(s.instructions.trim()),level:s.level||'medium'}))};}
 let applying=false;
-async function toggleSetting(value){
+async function toggleSetting(value,{reload=true}={}){
  if(applying)throw Error('A setting change is already running.');
  if(!value||!['grill','skill','level'].includes(value.kind)||(value.kind!=='level'&&typeof value.enabled!=='boolean')||(value.kind==='level'&&!['light','medium','heavy'].includes(value.level)))throw Error('Invalid skill setting.');
  applying=true;
  try{const state=await controlState();if(!state)throw Error('Workspace is starting.');const config=state.config;
  const index=value.kind==='grill'?1:value.index;if(!Number.isInteger(index)||index<0||index>4)throw Error('Invalid skill slot.');if(value.kind==='level')config.skills[index].level=value.level;else{if(value.enabled&&!config.skills[index].instructions.trim())throw Error('Add instructions in Manage skills first.');config.skills[index].enabled=value.enabled;}
  const response=await fetch(controlURL+'api/apply',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:JSON.stringify(config)});const result=await response.json();if(!response.ok)throw Error(result.error);
- await openChat();return toolbarState(await controlState());
+ if(reload)await openChat();return toolbarState(await controlState());
  }finally{applying=false;}
 }
 function registerToolbar(){
@@ -41,6 +41,14 @@ function registerToolbar(){
  handle('unsaddled:icon-state',()=>icons.state());
  handle('unsaddled:icon-select',style=>icons.select(style));
  handle('unsaddled:icon-import',async()=>{const result=await dialog.showOpenDialog(window,{title:'Choose application icon',properties:['openFile'],filters:[{name:'PNG or JPEG image',extensions:['png','jpg','jpeg']}]});return result.canceled?icons.state():icons.importFile(result.filePaths[0]);});
+ const skillHandle=(channel,fn)=>ipcMain.handle(channel,(event,...args)=>{
+  if(event.sender!==view.webContents||event.senderFrame!==view.webContents.mainFrame||!chatURL||new URL(event.senderFrame.url).origin!==new URL(chatURL).origin)throw Error('Skill request denied.');
+  return fn(...args);
+ });
+ skillHandle('unsaddled:skills-state',async()=>{const state=await controlState();return state?{...toolbarState(state),preferences:toolbarSettings.read(data)}:null;});
+ skillHandle('unsaddled:skills-expanded',expanded=>{if(typeof expanded!=='boolean')throw Error('Invalid expanded state.');return toolbarSettings.save(data,{...toolbarSettings.read(data),expanded});});
+ skillHandle('unsaddled:skills-manage',()=>controlURL&&showPage(controlURL+'#skills'));
+ skillHandle('unsaddled:skills-toggle',async value=>{if(!value||!['skill','level'].includes(value.kind))throw Error('Invalid skill request.');const state=await toggleSetting(value,{reload:false});setTimeout(()=>{if(!quitting)openChat().catch(error=>errors.push(String(error)));},300);return state;});
  handle('unsaddled:layout',height=>{if(!Number.isInteger(height)||height<48||height>420)throw Error('Invalid toolbar height.');toolbarHeight=height;resizeView();});
 }
 async function stop(){if(controlURL&&owned){try{await fetch(controlURL+'api/quit',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});}catch{child?.kill();}}else{child?.kill();}}
@@ -64,7 +72,7 @@ async function boot(){
  fs.mkdirSync(data,{recursive:true,mode:0o700});
  window=new BrowserWindow({width:1280,height:860,minWidth:900,minHeight:620,title:product,show:true,icon:path.join(root,'assets/icon.png'),backgroundColor:'#101514',webPreferences:{preload:path.join(root,'src/toolbar-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
  icons.restore();
- view=new WebContentsView({webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});window.contentView.addChildView(view);progress('view-created');
+ view=new WebContentsView({webPreferences:{preload:path.join(root,'src/skill-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});window.contentView.addChildView(view);progress('view-created');
  window.on('resize',resizeView);resizeView();
  window.on('closed',()=>{if(!view.webContents.isDestroyed())view.webContents.close();});
  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
@@ -98,9 +106,17 @@ async function boot(){
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-switches');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
-  await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#skills-toggle').click();for(const [selector,ready] of [['#skill-1',s=>s.skills[1].enabled],['#skill-2',s=>s.skills[2].enabled]]){let enabled=false;for(let i=0;i<150;i++){if(!document.querySelector(selector).disabled){enabled=true;break;}await new Promise(r=>setTimeout(r,100));}if(!enabled)throw Error('Switch stayed disabled: '+selector);document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}const depth=document.querySelector('#depth-1');depth.value='heavy';depth.dispatchEvent(new Event('change',{bubbles:true}));let changed=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if((await window.unsaddled.state()).skills[1].level==='heavy'&&!document.querySelector('#depth-1').disabled){changed=true;break;}}if(!changed)throw Error('Depth did not apply.');document.querySelector('#customize').click();document.querySelector('#pin-options input').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).pins[0])break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#pin-options .pin-row button:last-child').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).order[0]===1)break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#customize').click();})()`);
-  await captureSmoke('switches');
+  const waitChat=async expression=>{for(let i=0;i<160;i++){try{if(!view.webContents.isLoading()&&await view.webContents.executeJavaScript(expression))return;}catch{}await new Promise(r=>setTimeout(r,100));}throw Error('Composer did not become ready: '+expression);};
+  const waitConfig=async predicate=>{for(let i=0;i<160;i++){if(predicate((await controlState()).config)){await new Promise(r=>setTimeout(r,900));return;}await new Promise(r=>setTimeout(r,100));}throw Error('Skill change did not apply.');};
+  await openChat();await waitChat("Boolean(document.querySelector('#composer-skills-toggle'))");
+  const placement=await view.webContents.executeJavaScript(`(()=>{const skill=document.querySelector('#composer-skills-toggle'),permission=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Full access');if(!permission)throw Error('Full access control missing.');const a=permission.getBoundingClientRect(),b=skill.getBoundingClientRect();return {sameRow:Math.abs(a.top+a.height/2-b.top-b.height/2)<5,beside:b.left>=a.right-1};})()`);if(!placement.sameRow||!placement.beside)throw Error('Skills is not beside Full access.');
+  await view.webContents.executeJavaScript("document.querySelector('#composer-skills-toggle').click()");
+  for(const index of [1,2]){await waitChat(`Boolean(document.querySelector('#composer-skill-${index}')&&!document.querySelector('#composer-skill-${index}').disabled)`);await view.webContents.executeJavaScript(`document.querySelector('#composer-skill-${index}').click()`);await waitConfig(c=>c.skills[index].enabled);}
+  await waitChat("Boolean(document.querySelector('#composer-depth-1')&&!document.querySelector('#composer-depth-1').disabled)");await view.webContents.executeJavaScript("(()=>{const depth=document.querySelector('#composer-depth-1');depth.value='heavy';depth.dispatchEvent(new Event('change',{bubbles:true}));})()");await waitConfig(c=>c.skills[1].level==='heavy');await waitChat("Boolean(document.querySelector('#composer-skills-panel'))");
+  await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#customize').click();document.querySelector('#pin-options input').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).pins[0])break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#pin-options .pin-row button:last-child').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).order[0]===1)break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#customize').click();})()`);
+  await captureSmoke('switches');fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'placement.json'),JSON.stringify(placement));
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
+
 }
 if(!app.requestSingleInstanceLock())app.quit();else{
  app.on('second-instance',()=>{if(window){if(window.isMinimized())window.restore();window.show();window.focus();}});
