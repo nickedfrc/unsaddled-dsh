@@ -10,12 +10,14 @@ app.setPath('userData',data);
 if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR)app.disableHardwareAcceleration();
 const root=path.resolve(__dirname,'..');
 const icons=require('./icon-settings.cjs')(nativeImage,data,path.join(root,'assets/icon-macos.png'),image=>{if(process.platform==='darwin')app.dock.setIcon(image);else if(window&&!window.isDestroyed())window.setIcon(image);});
-let window,view,child,controlURL,chatURL,quitting=false,owned=false,toolbarHeight=53;
-function resizeView(){if(window&&!window.isDestroyed()&&view){const [width,height]=window.getContentSize();view.setBounds({x:0,y:toolbarHeight,width,height:Math.max(1,height-toolbarHeight)});}}
+let window,view,child,controlURL,chatURL,quitting=false,owned=false,settingsVisible=false;
+function resizeView(){if(window&&!window.isDestroyed()&&view){const [width,height]=window.getContentSize();view.setBounds({x:0,y:0,width,height});}}
+function openSettings(){settingsVisible=true;if(view)view.setVisible(false);window?.webContents.focus();}
+function resumeChat(){settingsVisible=false;if(view){view.setVisible(true);view.webContents.focus();}}
 const errors=[];
 function progress(stage,error){const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,'startup.json'),JSON.stringify({stage,error:error?.stack||error?.message||null},null,2));}
 function external(url){try{const parsed=new URL(url);if(['https:','http:'].includes(parsed.protocol))shell.openExternal(url);}catch{}}
-async function showPage(url){if(window&&!window.isDestroyed())await view.webContents.loadURL(url);}
+async function showPage(url){if(window&&!window.isDestroyed()){settingsVisible=false;view.setVisible(true);await view.webContents.loadURL(url);}}
 async function openChat(){if(!controlURL)return;const state=await(await fetch(controlURL+'api/state')).json();if(state.state==='running'){chatURL=state.chatUrl;await showPage(chatURL);}else await showPage(controlURL);}
 async function controlState(){if(!controlURL)return;return (await fetch(controlURL+'api/state')).json();}
 function toolbarState(state){return {state:state.state,skills:state.config.skills.map(s=>({name:s.name,enabled:s.enabled,configured:Boolean(s.instructions.trim()),level:s.level||'medium'}))};}
@@ -35,7 +37,7 @@ function registerToolbar(){
  handle('unsaddled:state',async()=>{const state=await controlState();return state?toolbarState(state):null;});
  handle('unsaddled:toggle',toggleSetting);
  handle('unsaddled:manage',()=>controlURL&&showPage(controlURL+'#skills'));
- handle('unsaddled:chat',openChat);
+ handle('unsaddled:chat',resumeChat);
  handle('unsaddled:preferences',()=>toolbarSettings.read(data));
  handle('unsaddled:preferences-save',value=>toolbarSettings.save(data,value));
  handle('unsaddled:icon-state',()=>icons.state());
@@ -47,24 +49,25 @@ function registerToolbar(){
  });
  skillHandle('unsaddled:skills-state',async()=>{const state=await controlState();return state?{...toolbarState(state),preferences:toolbarSettings.read(data)}:null;});
  skillHandle('unsaddled:skills-expanded',expanded=>{if(typeof expanded!=='boolean')throw Error('Invalid expanded state.');return toolbarSettings.save(data,{...toolbarSettings.read(data),expanded});});
+ skillHandle('unsaddled:skills-settings',openSettings);
  skillHandle('unsaddled:skills-manage',()=>controlURL&&showPage(controlURL+'#skills'));
  skillHandle('unsaddled:skills-toggle',async value=>{if(!value||!['skill','level'].includes(value.kind))throw Error('Invalid skill request.');const state=await toggleSetting(value,{reload:false});setTimeout(()=>{if(!quitting)openChat().catch(error=>errors.push(String(error)));},300);return state;});
- handle('unsaddled:layout',height=>{if(!Number.isInteger(height)||height<48||height>420)throw Error('Invalid toolbar height.');toolbarHeight=height;resizeView();});
+
 }
 async function stop(){if(controlURL&&owned){try{await fetch(controlURL+'api/quit',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});}catch{child?.kill();}}else{child?.kill();}}
 function menu(){Menu.setApplicationMenu(Menu.buildFromTemplate([
  ...(process.platform==='darwin'?[{label:product,submenu:[{role:'about'},{type:'separator'},{role:'quit'}]}]:[]),
- {label:'File',submenu:[{label:'Chat',accelerator:'CmdOrCtrl+1',click:()=>openChat().catch(error=>dialog.showErrorBox(product,error.message))},{label:'Control panel',accelerator:'CmdOrCtrl+,',click:()=>controlURL&&showPage(controlURL)},{type:'separator'},{role:'quit'}]},
+ {label:'File',submenu:[{label:'Chat',accelerator:'CmdOrCtrl+1',click:()=>openChat().catch(error=>dialog.showErrorBox(product,error.message))},{label:'App settings',accelerator:'CmdOrCtrl+,',click:openSettings},{label:'Control panel',click:()=>controlURL&&showPage(controlURL)},{type:'separator'},{role:'quit'}]},
  {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
  {label:'View',submenu:[{label:'Reload chat',accelerator:'CmdOrCtrl+R',click:()=>view.webContents.reload()},{label:'Force reload chat',click:()=>view.webContents.reloadIgnoringCache()},{type:'separator'},{label:'Actual size',accelerator:'CmdOrCtrl+0',click:()=>view.webContents.setZoomLevel(0)},{label:'Zoom in',accelerator:'CmdOrCtrl+=',click:()=>view.webContents.setZoomLevel(view.webContents.getZoomLevel()+0.5)},{label:'Zoom out',accelerator:'CmdOrCtrl+-',click:()=>view.webContents.setZoomLevel(view.webContents.getZoomLevel()-0.5)},{role:'togglefullscreen'}]},
  {label:'Help',submenu:[{label:'Source and downloads',click:()=>external('https://github.com/nickedfrc/unsaddled-dsh')}]}
 ]));}
 async function captureSmoke(name='desktop'){progress('capture-'+name);const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;await new Promise(r=>setTimeout(r,2500));fs.mkdirSync(folder,{recursive:true});
- progress('read-document-'+name);const snapshot=await view.webContents.executeJavaScript('({title:document.title,text:document.body.innerText})');
+ progress('read-document-'+name);const snapshot=await view.webContents.executeJavaScript('({title:document.title,text:document.body.innerText,html:document.body.innerHTML.slice(0,12000),readyState:document.readyState})');
  const toolbarText=await window.webContents.executeJavaScript('document.body.innerText');
- progress('capture-image-'+name);fs.writeFileSync(path.join(folder,name+'.png'),(await view.webContents.capturePage()).toPNG());
- fs.writeFileSync(path.join(folder,name+'-toolbar.png'),(await window.webContents.capturePage({x:0,y:0,width:window.getContentSize()[0],height:toolbarHeight})).toPNG());
- fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify({windowTitle:window.getTitle(),...snapshot,toolbarText,errors},null,2));
+ progress('capture-image-'+name);fs.writeFileSync(path.join(folder,name+'.png'),(await(settingsVisible?window.webContents.capturePage():view.webContents.capturePage())).toPNG());
+ fs.writeFileSync(path.join(folder,name+'-toolbar.png'),(await window.webContents.capturePage({x:0,y:0,width:window.getContentSize()[0],height:window.getContentSize()[1]})).toPNG());
+ fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify({windowTitle:window.getTitle(),...snapshot,toolbarText,chatBounds:view.getBounds(),errors},null,2));
 }
 async function connect(){for(let i=0;i<180;i++){if(quitting)return;if(controlURL){try{const response=await fetch(controlURL+'api/state');const state=await response.json();if(state.state==='running'){chatURL=state.chatUrl;progress('loading-chat');await showPage(chatURL);progress('chat-loaded');await captureSmoke();return;}if(state.state==='failed'){await showPage(controlURL);return;}}catch(e){errors.push(String(e));}}await new Promise(r=>setTimeout(r,250));}await showPage(controlURL||'data:text/plain,Unsaddled%20DSH%20could%20not%20start.%20Review%20launcher.log.');}
 async function boot(){
@@ -79,7 +82,9 @@ async function boot(){
  window.webContents.on('will-navigate',event=>event.preventDefault());
  registerToolbar();await window.loadFile(path.join(root,'src/desktop-shell.html'));progress('toolbar-loaded');
  view.webContents.on('page-title-updated',event=>{event.preventDefault();window.setTitle(product);});
- view.webContents.on('console-message',(_event,details)=>{if(details?.level==='error')errors.push(details.message);});
+ view.webContents.on('console-message',(event,...args)=>{const info=event.details||(typeof args[0]==='object'?args[0]:event);const message=info.message||args[1];if(message)errors.push(String(message).slice(0,4000));});
+ view.webContents.on('preload-error',(_event,_file,error)=>errors.push('Preload: '+error.message));
+ window.webContents.on('console-message',(event,...args)=>{const info=event.details||(typeof args[0]==='object'?args[0]:event);const message=info.message||args[1];if(message)errors.push('Settings: '+String(message).slice(0,4000));});
  view.webContents.setWindowOpenHandler(({url})=>{try{const origin=new URL(url).origin;if([controlURL,chatURL].filter(Boolean).some(local=>new URL(local).origin===origin))showPage(url);else external(url);}catch{}return {action:'deny'};});
  view.webContents.on('will-navigate',(event,url)=>{const origin=controlURL&&new URL(controlURL).origin;const chatOrigin=chatURL&&new URL(chatURL).origin;try{if(![origin,chatOrigin].includes(new URL(url).origin)){event.preventDefault();external(url);}}catch{event.preventDefault();}});
  await view.webContents.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<html lang="en"><body style="background:#101514;color:#e8efeb;font:20px system-ui;display:grid;place-content:center;height:90vh"><h1>Unsaddled DSH</h1><p>Starting your workspace…</p></body></html>'));
@@ -98,10 +103,10 @@ async function boot(){
   const imported=icons.importFile(path.join(root,'assets/icon.png'));if(imported.style!=='custom'||!imported.hasCustom)throw Error('Custom icon was not selected.');
   const restored=icons.restore();if(restored.style!=='custom')throw Error('Icon preference was not restored.');
   const record=JSON.parse(fs.readFileSync(path.join(data,'icon.json'),'utf8')),icon=nativeImage.createFromPath(path.join(data,'icons',record.customFile));if(icon.getSize().width!==1024||icon.toBitmap()[3]!==0)throw Error('Custom icon geometry is invalid.');
-  await window.webContents.executeJavaScript(`(async()=>{if(document.querySelector('#customize').getAttribute('aria-expanded')!=='true')document.querySelector('#customize').click();await window.refreshIcon();})()`);
+  openSettings();await window.webContents.executeJavaScript('window.refreshIcon()');
   await captureSmoke('appearance');
   await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#icon-default').click();for(let i=0;i<30;i++){if((await window.unsaddled.iconState()).style==='default')return;await new Promise(r=>setTimeout(r,100));}throw Error('Default icon was not restored.');})()`);
-  let rejected=false;try{icons.select('../escape');}catch{rejected=true;}if(!rejected)throw Error('Invalid icon choice accepted.');
+  resumeChat();let rejected=false;try{icons.select('../escape');}catch{rejected=true;}if(!rejected)throw Error('Invalid icon choice accepted.');
   fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'icons.json'),JSON.stringify({imported:imported.style,restored:restored.style,selected:icons.state().style,hasCustom:icons.state().hasCustom,size:icon.getSize()}));
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
@@ -113,7 +118,8 @@ async function boot(){
   await view.webContents.executeJavaScript("document.querySelector('#composer-skills-toggle').click()");
   for(const index of [1,2]){await waitChat(`Boolean(document.querySelector('#composer-skill-${index}')&&!document.querySelector('#composer-skill-${index}').disabled)`);await view.webContents.executeJavaScript(`document.querySelector('#composer-skill-${index}').click()`);await waitConfig(c=>c.skills[index].enabled);}
   await waitChat("Boolean(document.querySelector('#composer-depth-1')&&!document.querySelector('#composer-depth-1').disabled)");await view.webContents.executeJavaScript("(()=>{const depth=document.querySelector('#composer-depth-1');depth.value='heavy';depth.dispatchEvent(new Event('change',{bubbles:true}));})()");await waitConfig(c=>c.skills[1].level==='heavy');await waitChat("Boolean(document.querySelector('#composer-skills-panel'))");
-  await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#customize').click();document.querySelector('#pin-options input').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).pins[0])break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#pin-options .pin-row button:last-child').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).order[0]===1)break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#customize').click();})()`);
+  await view.webContents.executeJavaScript('window.unsaddledSkills.settings()');
+  await window.webContents.executeJavaScript(`(async()=>{document.querySelector('#pin-options input').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).pins[0])break;await new Promise(r=>setTimeout(r,100));}document.querySelector('#pin-options .pin-row button:last-child').click();for(let i=0;i<30;i++){if((await window.unsaddled.preferences()).order[0]===1)break;await new Promise(r=>setTimeout(r,100));}})()`);resumeChat();
   await captureSmoke('switches');fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'placement.json'),JSON.stringify(placement));
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
 
