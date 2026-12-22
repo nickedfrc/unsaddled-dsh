@@ -1,0 +1,63 @@
+name: Build Windows and Linux
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows
+            runner: windows-2025
+          - target: linux
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - name: Download pinned runtime core
+        shell: bash
+        run: |
+          mkdir -p .build-cache
+          gh release download v0.1.0 --pattern 'dsh-core-v0.1.0.tar.gz' --dir .build-cache
+          python scripts/unpack-core.py .build-cache/dsh-core-v0.1.0.tar.gz
+      - name: Prepare platform runtime
+        run: python scripts/prepare-platform.py ${{ matrix.target }}
+      - name: Check configuration, images, search and terminal
+        shell: bash
+        run: |
+          if [ '${{ matrix.target }}' = windows ]; then
+            vendor/node/node.exe --expose-internals src/main.mjs test
+          else
+            vendor/node/bin/node --expose-internals src/main.mjs test
+          fi
+      - name: Check local service integration
+        run: python scripts/ci-check.py
+      - name: Embed the Windows application icon
+        if: matrix.target == 'windows'
+        run: go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -ico assets/Unsaddled.ico -o native/launcher/resource_windows_amd64.syso
+      - name: Build native launcher and archive
+        run: python scripts/build-portable.py ${{ matrix.target }}
+      - name: Check packaged launcher
+        shell: bash
+        run: |
+          if [ '${{ matrix.target }}' = windows ]; then
+            python scripts/ci-check.py dist/windows/UnsaddledDSH.exe
+          else
+            python scripts/ci-check.py dist/linux/UnsaddledDSH
+          fi
+      - name: Upload release downloads
+        shell: bash
+        run: gh release upload v0.1.0 downloads/* --clobber

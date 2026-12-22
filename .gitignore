@@ -1,0 +1,17 @@
+/data/
+/workspace/
+/dist/
+/.build-cache/
+*.log
+.DS_Store
+.env
+.env.*
+*.key
+*.pem
+
+/vendor/
+/plugins/native-image/image-engine
+
+/downloads/
+
+/native/launcher/*.syso

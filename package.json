@@ -1,0 +1,11 @@
+{
+  "name": "unsaddled",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Unsaddled DSH \u2014 an English standalone macOS agent workspace with optional policy modules",
+  "scripts": {
+    "start": "./bin/unsaddled",
+    "test": "./bin/unsaddled test"
+  }
+}

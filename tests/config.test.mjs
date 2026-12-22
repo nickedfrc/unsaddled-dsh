@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import {spawnSync} from 'node:child_process';
+import {createRequire} from 'node:module';
+import {defaults,definitions,buildPatch,validate,root,runtime,home} from '../src/config.mjs';
+const require=createRequire(path.join(runtime,'package.json'));
+const YAML=require('yaml');
+const text=fs.readFileSync(path.join(runtime,'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'),'utf8');
+const parse=s=>YAML.parse(s,{customTags:[{tag:'tag:yaml.org,2002:js',resolve:s=>({expression:s})}]});
+test('All optional module combinations produce complete, valid plugin configurations',()=>{
+  for(let mask=0;mask<2**definitions.length;mask++){
+    const c=defaults();definitions.forEach((m,i)=>c.modules[m.id]=Boolean(mask&(1<<i)));
+    const rows=parse(buildPatch(c,text));const byId=id=>rows.find(r=>r.id===id);
+    const plugins=byId('preset-standard').config.plugins;
+    assert.equal(plugins[0].config.prefix.includes('Grill Me session is enabled.'),c.modules.grillMe);
+    assert.equal(plugins.some(p=>p.id==='planning'),c.modules.planning);
+    assert.equal(plugins.find(p=>p.id==='agent-instructions').disabled??false,!c.modules.instructions);
+    assert.equal(byId('sandbox-policy').config.mode,c.modules.permissions?'workspace-write':'danger-full-access');
+    assert.equal(byId('approval').config.policy,c.modules.permissions?'ask':'never');
+    assert.equal(byId('repeat-tool-reminder').disabled,!c.modules.repeatReminder);
+    assert.equal(byId('session-telemetry-otel').disabled,!c.modules.telemetry);
+    assert.equal(byId('harness-dev-context').disabled,!c.modules.harnessContext);
+    assert.equal(byId('locale').config.preference,'en');
+    for(const id of ['tool-fs','tool-bash','compaction','delegation','tool-web'])assert(plugins.some(p=>p.id===id));
+    assert.deepEqual(plugins.find(p=>p.id==='tool-bash').disabled,{expression:"process.platform === 'win32'"});
+    for(const id of ['ptc','minimal','cordis'])assert.equal(byId('preset-'+id).disabled,true);
+  }
+});
+test('Custom persona roundtrips quotes, YAML tags and newlines as data',()=>{
+  const c=defaults();c.persona='English "quoted"\n!!js process.exit()\n- id: injected';
+  const rows=parse(buildPatch(c,text));assert.equal(rows.find(r=>r.id==='preset-standard').config.plugins[0].config.prefix,c.persona);
+});
+test('Configuration rejects invalid workspaces, ports and unknown modules',()=>{
+  for(const change of [{workspace:'/nonexistent-unsaddled-test'},{port:0},{port:3181},{persona:42},{modules:{unknown:true}}])assert.throws(()=>validate({...defaults(),...change}));
+  assert(!home.includes('/.dsh'));
+});
+test('English brand registers both sidebar slots and sets the page title',()=>{
+  const registrations=[];const document={title:''};const slots={inject:(_n,f)=>{const result=f();if(result?.next)for(const _ of result){};},register:(s,f)=>registrations.push([s.name,f()])};
+  const window={__ModuleLoader__:{load:entry=>entry.factory(name=>{assert.equal(name,'react/jsx-runtime');return {jsx:(tag,props)=>({tag,props})};}).apply({slots})}};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'plugins/brand/client.js'),'utf8'),{window,document});
+  assert.equal(document.title,'Unsaddled DSH');assert.equal(registrations.length,3);assert.equal(registrations[1][1].props.children,'Unsaddled DSH');
+});
+
+test('Public CLI help can run without configuration state',()=>{
+  const r=spawnSync(process.execPath,['--expose-internals',path.join(root,'src/main.mjs'),'help'],{encoding:'utf8',env:process.env});
+  assert.equal(r.status,0,r.stderr);assert(r.stdout.includes('Unsaddled DSH 0.1.0'));assert(r.stdout.includes('unsaddled test'));
+});

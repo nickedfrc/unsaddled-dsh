@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+UNSADDLED_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+UNSADDLED_APP=${UNSADDLED_DSH_APP:-/Applications/DeepSeek Harness.app}
+export UNSADDLED_ROOT UNSADDLED_APP
+if [ -x "$UNSADDLED_ROOT/vendor/node/bin/node" ]; then
+  exec "$UNSADDLED_ROOT/vendor/node/bin/node" --expose-internals "$UNSADDLED_ROOT/src/main.mjs" "$@"
+fi
+if [ ! -x "$UNSADDLED_APP/Contents/MacOS/DeepSeek Harness" ]; then
+  printf '%s\n' 'DeepSeek Harness.app is required. Set UNSADDLED_DSH_APP to its location.' >&2
+  exit 1
+fi
+export ELECTRON_RUN_AS_NODE=1
+exec "$UNSADDLED_APP/Contents/MacOS/DeepSeek Harness" --expose-internals "$UNSADDLED_ROOT/src/main.mjs" "$@"

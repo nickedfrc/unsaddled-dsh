@@ -1,0 +1,26 @@
+{
+  "dsh": "0.2.1-rc.5",
+  "node": "24.21.0",
+  "python": "3.12.14",
+  "pnpm": "11.28.5",
+  "platform": "darwin",
+  "arch": "arm64",
+  "officePreview": false,
+  "imageBackend": "macos-imageio-png-jpeg",
+  "pythonPackages": "standard-library-only",
+  "excluded": [
+    "LibreOffice engine",
+    "Sharp/libvips",
+    "SenseVoice engine"
+  ],
+  "dshArchiveSHA256": "8dad52f295bdbe9fa71948fdf38ac2ce3c910213d3b89c37174b2af77db9fb31",
+  "portableImageBackend": {
+    "name": "jimp",
+    "version": "2.3.1",
+    "formats": [
+      "PNG",
+      "JPEG",
+      "GIF"
+    ]
+  }
+}
