@@ -63,7 +63,7 @@ function menu(){Menu.setApplicationMenu(Menu.buildFromTemplate([
  {label:'Help',submenu:[{label:'Source and downloads',click:()=>external('https://github.com/nickedfrc/unsaddled-dsh')}]}
 ]));}
 async function captureSmoke(name='desktop'){progress('capture-'+name);const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;await new Promise(r=>setTimeout(r,2500));fs.mkdirSync(folder,{recursive:true});
- progress('read-document-'+name);const snapshot=await view.webContents.executeJavaScript('({title:document.title,text:document.body.innerText,html:document.body.innerHTML.slice(0,12000),readyState:document.readyState})');
+ progress('read-document-'+name);const snapshot=await view.webContents.executeJavaScript('({title:document.title,text:document.body.innerText,pageErrors:window.__unsaddledErrors||[],html:document.body.innerHTML.slice(0,12000),readyState:document.readyState})');
  const toolbarText=await window.webContents.executeJavaScript('document.body.innerText');
  progress('capture-image-'+name);fs.writeFileSync(path.join(folder,name+'.png'),(await(settingsVisible?window.webContents.capturePage():view.webContents.capturePage())).toPNG());
  fs.writeFileSync(path.join(folder,name+'-toolbar.png'),(await window.webContents.capturePage({x:0,y:0,width:window.getContentSize()[0],height:window.getContentSize()[1]})).toPNG());
@@ -83,6 +83,7 @@ async function boot(){
  registerToolbar();await window.loadFile(path.join(root,'src/desktop-shell.html'));progress('toolbar-loaded');
  view.webContents.on('page-title-updated',event=>{event.preventDefault();window.setTitle(product);});
  view.webContents.on('console-message',(event,...args)=>{const info=event.details||(typeof args[0]==='object'?args[0]:event);const message=info.message||args[1];if(message)errors.push(String(message).slice(0,4000));});
+ view.webContents.on('dom-ready',()=>view.webContents.executeJavaScript(`window.__unsaddledErrors=[];window.addEventListener('error',e=>window.__unsaddledErrors.push(e.message));window.addEventListener('unhandledrejection',e=>window.__unsaddledErrors.push(String(e.reason?.stack||e.reason)));`).catch(()=>{}));
  view.webContents.on('preload-error',(_event,_file,error)=>errors.push('Preload: '+error.message));
  window.webContents.on('console-message',(event,...args)=>{const info=event.details||(typeof args[0]==='object'?args[0]:event);const message=info.message||args[1];if(message)errors.push('Settings: '+String(message).slice(0,4000));});
  view.webContents.setWindowOpenHandler(({url})=>{try{const origin=new URL(url).origin;if([controlURL,chatURL].filter(Boolean).some(local=>new URL(local).origin===origin))showPage(url);else external(url);}catch{}return {action:'deny'};});
