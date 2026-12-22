@@ -33,3 +33,5 @@ The final desktop check also clicks the actual trusted-toolbar Grill Me and cust
 The guidance test runs the real DSH prompt registry. The default filter removes upstream prompt sections, preserves the owner persona and explicit plan policy, and leaves tool schemas and runtime contexts unchanged. Removing the filter restores the upstream guidance.
 
 The skill-layout migration preserves edited skills, seeds the two built-ins only into empty initial slots, and records the previous settings before migration. Toolbar preferences store visibility, pinned skills, display order and the collapsed/expanded state independently of agent settings.
+
+Each skill has Light/Medium/Heavy depth, independently persisted. The prompt-registry test verifies distinct instructions for all three depths. The desktop check selects Heavy for Grill Me, verifies the generated prompt, pins a skill and changes display order through the actual toolbar controls.
