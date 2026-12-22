@@ -1,7 +1,7 @@
 import json,urllib.request,http.cookiejar,html,re,os
 from pathlib import Path
 data=Path(os.environ.get('UNSADDLED_HOME',Path(__file__).resolve().parents[1]/'data'))
-base=json.loads((data/'control.json').read_text())['url'].rstrip('/')
+base=json.loads((data/'control.json').read_text(encoding='utf-8'))['url'].rstrip('/')
 control_origin=urllib.parse.urlsplit(base)
 control_origin=control_origin.scheme+'://'+control_origin.netloc
 def call(route,body=None,origin=control_origin):
