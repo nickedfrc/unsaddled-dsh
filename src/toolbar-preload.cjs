@@ -7,4 +7,5 @@ contextBridge.exposeInMainWorld('unsaddled',{
  ,preferences:()=>ipcRenderer.invoke('unsaddled:preferences')
  ,savePreferences:value=>ipcRenderer.invoke('unsaddled:preferences-save',value)
  ,layout:height=>ipcRenderer.invoke('unsaddled:layout',height)
+ ,setLevel:(index,level)=>ipcRenderer.invoke('unsaddled:toggle',{kind:'level',index,level})
 });
