@@ -4,7 +4,7 @@ Verification date: 2026-12-22. Upstream runtime: DSH 0.2.1-rc.5.
 
 ## Core and local service
 
-Ten automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
+Twelve automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
 
 The service integration check validates authenticated startup, browser boot assets and brand loading, module changes and engine restarts, restoring defaults, rejection of foreign-origin state changes and clean shutdown. No model request is sent. Bundled Node and standard-library Python run independently of the original DeepSeek Harness installation.
 
@@ -27,3 +27,5 @@ The icon master is a native 1254 × 1254 generated PNG. The macOS icon uses a 10
 No paid provider request, provider sign-in or model interoperability test was performed. Desktop smoke checks cover initial rendering and service behavior, rather than all interactive tasks. The archives are not Apple-notarized or Windows Authenticode-signed.
 
 Run `./bin/unsaddled test` for core checks. After building with `node scripts/build-desktop.cjs`, run `python3 scripts/desktop-check.py`. With a source service running, use `python3 tests/integration.py`. Set `UNSADDLED_HOME` to use an isolated data folder. Integration checks restart the chat service and restore its module settings. Run them with no active generation.
+
+The final desktop check also clicks the actual trusted-toolbar Grill Me and custom-skill switches, checks the persisted configuration and generated persona, and reopens chat after service restarts. The toolbar is isolated from the provider-rendered chat WebContentsView. Only the trusted toolbar receives its narrow IPC bridge.
