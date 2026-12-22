@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {runtime} from '../src/config.mjs';
+import * as minimal from '../plugins/minimal-guidance/index.js';
+const load=name=>import(pathToFileURL(path.join(runtime,'node_modules',name,'lib/index.js')));
+const {Context}=await load('@deepseek-ai/cordis');
+const {SystemPrompt}=await load('@deepseek-ai/dsh-system-prompt');
+test('Prompt assembly can omit upstream guidance while preserving persona, plan opt-in, runtime facts and tool schemas',async()=>{
+ const ctx=new Context();const core=ctx.plugin(SystemPrompt,{personaPrefix:'My persona and enabled skills.'});
+ await new Promise(setImmediate);
+ ctx.systemPrompt.section({name:'tool:example',order:100,text:'An upstream behavioral rule.'});
+ ctx.systemPrompt.section({name:'plan:policy',order:110,text:'An explicitly enabled planning rule.'});
+ ctx.systemPrompt.context({name:'workspace',order:10,text:'Working directory is /workspace.'});
+ ctx.systemPrompt.tools(()=>({schemas:[{name:'example',description:'Read a file.',parameters:{type:'object',properties:{path:{type:'string'}}}}]}));
+ const original=await ctx.systemPrompt.assemble();const filter=ctx.plugin(minimal);await new Promise(setImmediate);
+ const reduced=await ctx.systemPrompt.assemble();
+ assert.deepEqual(reduced.sections.map(s=>s.name),['deployment:persona-prefix','plan:policy','deployment:persona-suffix']);
+ assert.equal(reduced.sections[0].text,'My persona and enabled skills.');assert.deepEqual(reduced.tools,original.tools);assert.deepEqual(reduced.contexts,original.contexts);
+ await filter.dispose();const restored=await ctx.systemPrompt.assemble();assert(restored.sections.some(s=>s.name==='tool:example'));assert(restored.sections.some(s=>s.name==='harness:identity'));await core.dispose();
+});
