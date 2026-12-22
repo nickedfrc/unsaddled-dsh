@@ -45,7 +45,7 @@ The filesystem, shell, MCP, skills, web, compaction and delegation capabilities 
 
 ## Custom skills
 
-Five instruction-based skill slots are available. Each has a name, up to 12,000 characters of instructions and an independent switch. Empty slots stay disabled until you add instructions. Importing `SKILL.md` imports its text; it does not install additional scripts or resource folders. Skill text stays in your application data folder and is added to the persona only while its switch is enabled.
+Five instruction-based skill slots are available. Each has a name, up to 12,000 characters of instructions and an independent switch. Empty slots stay disabled until you add instructions. Importing `SKILL.md` imports its text; it does not install additional scripts or resource folders. Skill text stays in your application data folder and is added to the model prompt only while its switch is enabled.
 
 Switches restart the local chat service and stop active generation. Start a new chat afterward to use the updated instructions. Existing sessions keep their recorded prompts. The toolbar displays this behavior beside the switches.
 
