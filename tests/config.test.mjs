@@ -38,7 +38,7 @@ test('Custom persona roundtrips quotes, YAML tags and newlines as data',()=>{
 test('Five custom skill slots include only enabled instructions and remain literal YAML data',()=>{
  const c=defaults();c.skills[0]={name:'Review',instructions:'Check edge cases.\n!!js process.exit()\n{{literal_template}}',enabled:true};c.skills[1]={name:'Disabled',instructions:'DO_NOT_INCLUDE_THIS_SKILL',enabled:false};
  const rows=parse(buildPatch(c,text));const configured=rows.flatMap(r=>r.insert||[]).find(r=>r.id==='unsaddled-custom-skills').config.skills;
- assert.deepEqual(configured,[{name:c.skills[0].name,instructions:c.skills[0].instructions}]);assert(!JSON.stringify(rows).includes(c.skills[1].instructions));
+ assert.deepEqual(configured,[{name:c.skills[0].name,instructions:c.skills[0].instructions,level:'medium'}]);assert(!JSON.stringify(rows).includes(c.skills[1].instructions));
  for(const skills of [[],Array(6).fill(c.skills[0]),[{name:'',instructions:'',enabled:true},...c.skills.slice(1)]])assert.throws(()=>validate({...c,skills}));
 });
 test('Existing settings migrate to the two built-in skill slots without overwriting edited skills',()=>{
@@ -48,7 +48,7 @@ test('Existing settings migrate to the two built-in skill slots without overwrit
   const before=JSON.stringify(old);fs.writeFileSync(path.join(data,'unsaddled.json'),before);
   const run=()=>{const result=spawnSync(process.execPath,['--expose-internals',path.join(root,'src/main.mjs'),'config'],{encoding:'utf8',env:{...process.env,UNSADDLED_HOME:data}});assert.equal(result.status,0,result.stderr);return JSON.parse(result.stdout);};
   const migrated=run();assert.equal(migrated.skills[0].name,'Skill Builder');assert.equal(migrated.skills[1].name,'Grill Me');assert.equal(migrated.skills[1].enabled,true);assert(!('grillMe' in migrated.modules));assert.equal(fs.readFileSync(path.join(data,'unsaddled.pre-skill-layout.json'),'utf8'),before);
-  migrated.skills[0]={name:'My own skill',instructions:'Keep this text.',enabled:false};fs.writeFileSync(path.join(data,'unsaddled.json'),JSON.stringify(migrated));assert.deepEqual(run().skills[0],migrated.skills[0]);
+  migrated.skills[0]={name:'My own skill',instructions:'Keep this text.',enabled:false,level:'heavy'};fs.writeFileSync(path.join(data,'unsaddled.json'),JSON.stringify(migrated));assert.deepEqual(run().skills[0],migrated.skills[0]);
  }finally{fs.rmSync(data,{recursive:true,force:true});}
 });
 test('Configuration rejects invalid workspaces, ports and unknown modules',()=>{
