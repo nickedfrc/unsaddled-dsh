@@ -20,7 +20,7 @@ An English desktop agent workspace with a concise persona, independent data and 
 - **Windows** — extract the entire folder and open **UnsaddledDSH.exe**. Keep all accompanying application files next to the executable. The build targets x64 Windows.
 - **Ubuntu/Debian Linux** — download the DEB and run `sudo apt install ./Unsaddled-DSH-v0.1.0-Linux-x64.deb`, then open **Unsaddled DSH** from the application menu. The installer sets up Chromium’s sandbox helper. The portable tar.gz is available for other glibc desktop distributions, but needs a working Chromium sandbox configuration. The automated installation target is Ubuntu 24.04 x64.
 
-The application opens chat inside its own desktop window. Configure a model provider through **Settings**. Use **File → Control panel** for optional modules and workspace settings, and **File → Chat** to return. Closing or quitting the desktop application stops its owned services. Account authorization links and other external links may open your system browser.
+The application opens chat inside its own desktop window. Configure a model provider through **Settings**. Use the **Grill Me** switch at the top of the window for interview mode. Five adjacent skill switches control your custom skills. Choose **Manage skills** to name a slot, paste instructions or import a `SKILL.md` file. Use **File → Control panel** for other modules and workspace settings, and **Chat** to return. Closing or quitting the desktop application stops its owned services. Account authorization links and other external links may open your system browser.
 
 You do not need to install DSH, Node.js, pnpm or Python separately. Model inference uses your configured provider's API. Model weights are not bundled. The Electron desktop runtime is bundled. A graphical desktop session is required on Linux.
 
@@ -41,6 +41,18 @@ The macOS build has a local ad-hoc signature and has not been Apple-notarized. T
 Change these in the control panel and click **Apply & restart**. This stops the chat server and active generation. Open a new chat session afterward to use the updated preset and default permissions. Existing sessions retain their recorded state. Their permission selector can change permissions within that session.
 
 The filesystem, shell, MCP, skills, web, compaction and delegation capabilities remain available. Tool schemas and operational instructions are supplied by their plugins. Provider-side behavior and policies remain controlled by your selected provider. Product analytics stays disabled.
+
+## Custom skills
+
+Five instruction-based skill slots are available. Each has a name, up to 12,000 characters of instructions and an independent switch. Empty slots stay disabled until you add instructions. Importing `SKILL.md` imports its text; it does not install additional scripts or resource folders. Skill text stays in your application data folder and is added to the persona only while its switch is enabled.
+
+Switches restart the local chat service and stop active generation. Start a new chat afterward to use the updated instructions. Existing sessions keep their recorded prompts. The toolbar displays this behavior beside the switches.
+
+## Current model interfaces
+
+Reviewed model descriptors include GPT-6.3 Astra, Claude Fable 5.2, Claude Opus/Sonnet 5.6, and Gemini Carbon/Neon. The DeepSeek `deepseek-flash` alias uses the provider's current Flash model. Configure credentials in **Settings → Models**. Availability depends on the provider and your account.
+
+Local protocol tests exercise the real DSH adapter against a mock HTTP server for text streaming, tool calls and provider errors. They do not establish real-account access or paid-generation behavior. See [docs/MODEL-COMPATIBILITY.md](docs/MODEL-COMPATIBILITY.md) for dated sources, tested routes and limits.
 
 ## Independent runtime and data
 
