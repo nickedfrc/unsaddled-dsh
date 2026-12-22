@@ -1,8 +1,14 @@
 from pathlib import Path
-import json,subprocess,os,tempfile,time,urllib.request,sys
+import json,subprocess,os,tempfile,time,urllib.request,sys,socket
 root=Path(__file__).resolve().parents[1];meta=json.loads((root/'.build-cache/desktop-package.json').read_text(encoding='utf-8'));data=Path(tempfile.mkdtemp(prefix='unsaddled-desktop-'));screens=root/'.build-cache/desktop-smoke';screens.mkdir(exist_ok=True)
-for old in ['desktop.json','desktop.png','reopened.json','reopened.png','reopen-chat']:(screens/old).unlink(missing_ok=True)
+for old in ['desktop.json','desktop.png','reopened.json','reopened.png','reopen-chat','switches.json','switches.png','test-switches']:(screens/old).unlink(missing_ok=True)
 env={**os.environ,'UNSADDLED_HOME':str(data),'UNSADDLED_DESKTOP_SMOKE_DIR':str(screens)}
+node=root/('vendor/node/node.exe' if sys.platform=='win32' else 'vendor/node/bin/node')
+config=json.loads(subprocess.check_output([str(node),'--expose-internals',str(root/'src/main.mjs'),'config'],env=env,text=True,encoding='utf-8'))
+ports=[socket.socket(),socket.socket()]
+for sock in ports:sock.bind(('127.0.0.1',0))
+config.update(port=ports[0].getsockname()[1],controlPort=ports[1].getsockname()[1]);(data/'unsaddled.json').write_text(json.dumps(config),encoding='utf-8')
+for sock in ports:sock.close()
 with (data/'desktop.log').open('w',encoding='utf-8') as log:
  command=[os.environ.get('UNSADDLED_DESKTOP_EXECUTABLE',meta['executable'])]
  p=subprocess.Popen(command,env=env,stdout=log,stderr=subprocess.STDOUT)
@@ -17,7 +23,20 @@ with (data/'desktop.log').open('w',encoding='utf-8') as log:
   else:raise RuntimeError('Desktop startup timed out: '+(data/'desktop.log').read_text(encoding='utf-8'))
   image=json.loads((screens/'desktop.json').read_text(encoding='utf-8'));assert image['windowTitle']=='Unsaddled DSH';assert 'Unsaddled DSH' in image['text'],image;assert image['title'].endswith('Unsaddled DSH'),image
   assert 'Unable to create default workspace' not in image['text'],image
+  assert 'Grill Me' in image['toolbarText'] and 'Manage skills' in image['toolbarText'],image
+  for i in range(1,6):assert 'Skill '+str(i) in image['toolbarText'],image
   print('Desktop title and visible branding verified. Browser output saved to desktop-smoke.')
+  origin=urllib.parse.urlsplit(base);origin=origin.scheme+'://'+origin.netloc
+  config=s['config'];config['skills'][0]={'name':'Review','instructions':'UNSADDLED_TEST_SKILL: Review the plan for edge cases.','enabled':False}
+  req=urllib.request.Request(base+'api/apply',data=json.dumps(config).encode(),headers={'Content-Type':'application/json','Origin':origin});urllib.request.urlopen(req,timeout=30).read()
+  (screens/'test-switches').write_text('run',encoding='utf-8')
+  for _ in range(450):
+   if (screens/'switches.json').exists():break
+   time.sleep(.1)
+  assert (screens/'switches.json').exists(),'Toolbar switch check did not finish.'
+  current=json.load(urllib.request.urlopen(base+'api/state'))['config'];assert current['modules']['grillMe'] and current['skills'][0]['enabled'],current
+  prompt=(data/'profiles/unsaddled/cordis.patch.yml').read_text(encoding='utf-8');assert 'Grill Me session is enabled.' in prompt and 'UNSADDLED_TEST_SKILL' in prompt
+  print('Actual toolbar switches enable Grill Me and the custom skill in the generated prompt.')
   subprocess.run([sys.executable,str(root/'tests/integration.py')],env=env,check=True)
   (screens/'reopen-chat').write_text('reopen',encoding='utf-8')
   for _ in range(100):

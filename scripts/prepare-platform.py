@@ -81,4 +81,5 @@ shutil.copytree(root/'plugins/native-image',modules/'unsaddled-native-image',dir
 lock=json.loads((vendor/'runtime-lock.json').read_text(encoding='utf-8'));lock.update(platform=platform,arch=arch,python=pyversion,electron='45.8.2',imageBackend='macos-imageio' if platform=='darwin' else 'jimp-png-jpeg-gif');(vendor/'runtime-lock.json').write_text(json.dumps(lock,indent=2)+'\n')
 subprocess.run([sys.executable,str(root/'scripts/apply-branding.py')],check=True)
 subprocess.run([sys.executable,str(root/'scripts/apply-workspace.py')],check=True)
+subprocess.run([sys.executable,str(root/'scripts/apply-model-compat.py')],check=True)
 print('Prepared',target,arch,'Node',version,'Python',pyversion)

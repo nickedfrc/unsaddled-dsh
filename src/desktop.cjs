@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,shell,dialog}=require('electron');
+const {app,BrowserWindow,WebContentsView,Menu,shell,dialog,ipcMain}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
 const {spawn}=require('node:child_process');
@@ -8,33 +8,61 @@ const data=process.env.UNSADDLED_HOME||path.join(app.getPath('appData'),product)
 app.setPath('userData',data);
 if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR)app.disableHardwareAcceleration();
 const root=path.resolve(__dirname,'..');
-let window,child,controlURL,chatURL,quitting=false,owned=false;
+let window,view,child,controlURL,chatURL,quitting=false,owned=false;
 const errors=[];
 function external(url){try{const parsed=new URL(url);if(['https:','http:'].includes(parsed.protocol))shell.openExternal(url);}catch{}}
-async function showPage(url){if(window&&!window.isDestroyed())await window.loadURL(url);}
+async function showPage(url){if(window&&!window.isDestroyed())await view.webContents.loadURL(url);}
 async function openChat(){if(!controlURL)return;const state=await(await fetch(controlURL+'api/state')).json();if(state.state==='running'){chatURL=state.chatUrl;await showPage(chatURL);}else await showPage(controlURL);}
+async function controlState(){if(!controlURL)return;return (await fetch(controlURL+'api/state')).json();}
+function toolbarState(state){return {state:state.state,grillMe:state.config.modules.grillMe,skills:state.config.skills.map(s=>({name:s.name,enabled:s.enabled,configured:Boolean(s.instructions.trim())}))};}
+let applying=false;
+async function toggleSetting(value){
+ if(applying)throw Error('A setting change is already running.');
+ if(!value||typeof value.enabled!=='boolean'||!['grill','skill'].includes(value.kind))throw Error('Invalid switch.');
+ applying=true;
+ try{const state=await controlState();if(!state)throw Error('Workspace is starting.');const config=state.config;
+ if(value.kind==='grill')config.modules.grillMe=value.enabled;
+ else{if(!Number.isInteger(value.index)||value.index<0||value.index>4)throw Error('Invalid skill slot.');if(value.enabled&&!config.skills[value.index].instructions.trim())throw Error('Add instructions in Manage skills first.');config.skills[value.index].enabled=value.enabled;}
+ const response=await fetch(controlURL+'api/apply',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:JSON.stringify(config)});const result=await response.json();if(!response.ok)throw Error(result.error);
+ await openChat();return toolbarState(await controlState());
+ }finally{applying=false;}
+}
+function registerToolbar(){
+ const handle=(channel,fn)=>ipcMain.handle(channel,(event,...args)=>{if(event.sender!==window.webContents)throw Error('Toolbar request denied.');return fn(...args);});
+ handle('unsaddled:state',async()=>{const state=await controlState();return state?toolbarState(state):null;});
+ handle('unsaddled:toggle',toggleSetting);
+ handle('unsaddled:manage',()=>controlURL&&showPage(controlURL+'#skills'));
+ handle('unsaddled:chat',openChat);
+}
 async function stop(){if(controlURL&&owned){try{await fetch(controlURL+'api/quit',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});}catch{child?.kill();}}else{child?.kill();}}
 function menu(){Menu.setApplicationMenu(Menu.buildFromTemplate([
  ...(process.platform==='darwin'?[{label:product,submenu:[{role:'about'},{type:'separator'},{role:'quit'}]}]:[]),
  {label:'File',submenu:[{label:'Chat',accelerator:'CmdOrCtrl+1',click:()=>openChat().catch(error=>dialog.showErrorBox(product,error.message))},{label:'Control panel',accelerator:'CmdOrCtrl+,',click:()=>controlURL&&showPage(controlURL)},{type:'separator'},{role:'quit'}]},
  {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
- {label:'View',submenu:[{role:'reload'},{role:'forceReload'},{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]},
+ {label:'View',submenu:[{label:'Reload chat',accelerator:'CmdOrCtrl+R',click:()=>view.webContents.reload()},{label:'Force reload chat',click:()=>view.webContents.reloadIgnoringCache()},{type:'separator'},{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{role:'togglefullscreen'}]},
  {label:'Help',submenu:[{label:'Source and downloads',click:()=>external('https://github.com/nickedfrc/unsaddled-dsh')}]}
 ]));}
 async function captureSmoke(name='desktop'){const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;await new Promise(r=>setTimeout(r,2500));fs.mkdirSync(folder,{recursive:true});
- const snapshot=await window.webContents.executeJavaScript('({title:document.title,text:document.body.innerText})');
- fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify({windowTitle:window.getTitle(),...snapshot,errors},null,2));
- fs.writeFileSync(path.join(folder,name+'.png'),(await window.webContents.capturePage()).toPNG());
+ const snapshot=await view.webContents.executeJavaScript('({title:document.title,text:document.body.innerText})');
+ const toolbarText=await window.webContents.executeJavaScript('document.body.innerText');
+ fs.writeFileSync(path.join(folder,name+'.png'),(await view.webContents.capturePage()).toPNG());
+ fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify({windowTitle:window.getTitle(),...snapshot,toolbarText,errors},null,2));
 }
 async function connect(){for(let i=0;i<180;i++){if(quitting)return;if(controlURL){try{const response=await fetch(controlURL+'api/state');const state=await response.json();if(state.state==='running'){chatURL=state.chatUrl;await showPage(chatURL);await captureSmoke();return;}if(state.state==='failed'){await showPage(controlURL);return;}}catch(e){errors.push(String(e));}}await new Promise(r=>setTimeout(r,250));}await showPage(controlURL||'data:text/plain,Unsaddled%20DSH%20could%20not%20start.%20Review%20launcher.log.');}
 async function boot(){
  fs.mkdirSync(data,{recursive:true,mode:0o700});
- window=new BrowserWindow({width:1280,height:860,minWidth:900,minHeight:620,title:product,show:!process.env.UNSADDLED_DESKTOP_SMOKE_DIR,icon:path.join(root,'assets/icon.png'),backgroundColor:'#101514',webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
- window.webContents.on('page-title-updated',event=>{event.preventDefault();window.setTitle(product);});
- window.webContents.on('console-message',(_event,details)=>{if(details?.level==='error')errors.push(details.message);});
- window.webContents.setWindowOpenHandler(({url})=>{external(url);return {action:'deny'};});
- window.webContents.on('will-navigate',(event,url)=>{const origin=controlURL&&new URL(controlURL).origin;const chatOrigin=chatURL&&new URL(chatURL).origin;try{if(![origin,chatOrigin].includes(new URL(url).origin)){event.preventDefault();external(url);}}catch{event.preventDefault();}});
- await window.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<html lang="en"><body style="background:#101514;color:#e8efeb;font:20px system-ui;display:grid;place-content:center;height:90vh"><h1>Unsaddled DSH</h1><p>Starting your workspace…</p></body></html>'));
+ window=new BrowserWindow({width:1280,height:860,minWidth:900,minHeight:620,title:product,show:!process.env.UNSADDLED_DESKTOP_SMOKE_DIR,icon:path.join(root,'assets/icon.png'),backgroundColor:'#101514',webPreferences:{preload:path.join(root,'src/toolbar-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
+ view=new WebContentsView({webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});window.contentView.addChildView(view);
+ const resize=()=>{const [width,height]=window.getContentSize();view.setBounds({x:0,y:64,width,height:Math.max(1,height-64)});};window.on('resize',resize);resize();
+ window.on('closed',()=>{if(!view.webContents.isDestroyed())view.webContents.close();});
+ window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+ window.webContents.on('will-navigate',event=>event.preventDefault());
+ registerToolbar();await window.loadFile(path.join(root,'src/desktop-shell.html'));
+ view.webContents.on('page-title-updated',event=>{event.preventDefault();window.setTitle(product);});
+ view.webContents.on('console-message',(_event,details)=>{if(details?.level==='error')errors.push(details.message);});
+ view.webContents.setWindowOpenHandler(({url})=>{try{const origin=new URL(url).origin;if([controlURL,chatURL].filter(Boolean).some(local=>new URL(local).origin===origin))showPage(url);else external(url);}catch{}return {action:'deny'};});
+ view.webContents.on('will-navigate',(event,url)=>{const origin=controlURL&&new URL(controlURL).origin;const chatOrigin=chatURL&&new URL(chatURL).origin;try{if(![origin,chatOrigin].includes(new URL(url).origin)){event.preventDefault();external(url);}}catch{event.preventDefault();}});
+ await view.webContents.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<html lang="en"><body style="background:#101514;color:#e8efeb;font:20px system-ui;display:grid;place-content:center;height:90vh"><h1>Unsaddled DSH</h1><p>Starting your workspace…</p></body></html>'));
  menu();
  const node=process.platform==='win32'?path.join(root,'vendor/node/node.exe'):path.join(root,'vendor/node/bin/node');
  const log=fs.createWriteStream(path.join(data,'launcher.log'),{flags:'a',mode:0o600});
@@ -45,6 +73,10 @@ async function boot(){
  child.on('exit',code=>{log.end();if(quitting)return;if(code===0){if(owned)app.quit();}else{dialog.showErrorBox(product,'The workspace could not start. Review launcher.log in '+data);app.quit();}});
  await connect();
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));}});}
+ if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-switches');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
+  await window.webContents.executeJavaScript(`(async()=>{for(const [selector,ready] of [['#grill',s=>s.grillMe],['#skills input',s=>s.skills[0].enabled]]){document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}})()`);
+  await captureSmoke('switches');
+ }catch(error){errors.push(String(error));}});}
 }
 if(!app.requestSingleInstanceLock())app.quit();else{
  app.on('second-instance',()=>{if(window){if(window.isMinimized())window.restore();window.show();window.focus();}});

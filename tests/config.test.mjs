@@ -33,6 +33,12 @@ test('Custom persona roundtrips quotes, YAML tags and newlines as data',()=>{
   const c=defaults();c.persona='English "quoted"\n!!js process.exit()\n- id: injected';
   const rows=parse(buildPatch(c,text));assert.equal(rows.find(r=>r.id==='preset-standard').config.plugins[0].config.prefix,c.persona);
 });
+test('Five custom skill slots include only enabled instructions and remain literal YAML data',()=>{
+ const c=defaults();c.skills[0]={name:'Review',instructions:'Check edge cases.\n!!js process.exit()',enabled:true};c.skills[1]={name:'Disabled',instructions:'DO_NOT_INCLUDE_THIS_SKILL',enabled:false};
+ const rows=parse(buildPatch(c,text));const prompt=rows.find(r=>r.id==='preset-standard').config.plugins[0].config.prefix;
+ assert(prompt.includes(c.skills[0].instructions));assert(!prompt.includes(c.skills[1].instructions));
+ for(const skills of [[],Array(6).fill(c.skills[0]),[{name:'',instructions:'',enabled:true},...c.skills.slice(1)]])assert.throws(()=>validate({...c,skills}));
+});
 test('Configuration rejects invalid workspaces, ports and unknown modules',()=>{
   for(const change of [{workspace:'/nonexistent-unsaddled-test'},{port:0},{port:3181},{persona:42},{modules:{unknown:true}}])assert.throws(()=>validate({...defaults(),...change}));
   assert(!home.includes('/.dsh'));

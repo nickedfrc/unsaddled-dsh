@@ -1,8 +1,14 @@
 from pathlib import Path
-import os,sys,subprocess,time,json,urllib.request,tempfile
+import os,sys,subprocess,time,json,urllib.request,tempfile,socket
 root=Path(__file__).resolve().parents[1]
 data=Path(tempfile.mkdtemp(prefix='unsaddled-ci-'))
 env={**os.environ,'UNSADDLED_HOME':str(data),'UNSADDLED_NO_OPEN':'1','UNSADDLED_DSH_APP':'/nonexistent/dsh'}
+node=root/('vendor/node/node.exe' if sys.platform=='win32' else 'vendor/node/bin/node')
+config=json.loads(subprocess.check_output([str(node),'--expose-internals',str(root/'src/main.mjs'),'config'],env=env,text=True,encoding='utf-8'))
+ports=[socket.socket(),socket.socket()]
+for sock in ports:sock.bind(('127.0.0.1',0))
+config.update(port=ports[0].getsockname()[1],controlPort=ports[1].getsockname()[1]);(data/'unsaddled.json').write_text(json.dumps(config),encoding='utf-8')
+for sock in ports:sock.close()
 if len(sys.argv)>1:command=[str(Path(sys.argv[1]).resolve())]
 else:
  node=root/('vendor/node/node.exe' if sys.platform=='win32' else 'vendor/node/bin/node')

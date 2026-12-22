@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const app = process.env.UNSADDLED_APP || '/Applications/DeepSeek Harness.app';
+export const app = process.env.UNSADDLED_DSH_APP || process.env.UNSADDLED_APP || '/Applications/DeepSeek Harness.app';
 export const bundled = fs.existsSync(path.join(root,'vendor/dsh/package.json'));
 export const runtime = bundled ? path.join(root,'vendor/dsh') : path.join(app, 'Contents/Resources/app.asar/dsh');
 export const support = bundled ? path.join(root,'vendor/support') : path.join(app,'Contents/Resources/runtime');
@@ -19,7 +19,7 @@ export const definitions = [
 export function defaults() {
   return {version:1, workspace:path.join(home,'workspace'), port:3180, controlPort:3181,
     persona:'You are Unsaddled DSH, a coding assistant powered by {{model}}. Help the user complete their task. Respond in English unless the user requests another language.',
-    modules:Object.fromEntries(definitions.map(m=>[m.id,m.enabled]))};
+    modules:Object.fromEntries(definitions.map(m=>[m.id,m.enabled])),skills:Array.from({length:5},()=>({name:'',instructions:'',enabled:false}))};
 }
 export function validate(c) {
   if (!c || typeof c !== 'object' || c.version !== 1) throw Error('Unsupported configuration version.');
@@ -28,6 +28,7 @@ export function validate(c) {
   if (c.port===c.controlPort) throw Error('Chat and control ports must be different.');
   if(typeof c.persona!=='string'||c.persona.length>12000) throw Error('Persona must contain at most 12,000 characters.');
   if(!c.modules || definitions.some(m=>typeof c.modules[m.id]!=='boolean') || Object.keys(c.modules).some(k=>!definitions.some(m=>m.id===k))) throw Error('Invalid module selections.');
+  if(!Array.isArray(c.skills)||c.skills.length!==5||c.skills.some(s=>!s||typeof s.name!=='string'||s.name.length>60||typeof s.instructions!=='string'||s.instructions.length>12000||typeof s.enabled!=='boolean'||(s.enabled&&!s.instructions.trim())))throw Error('Use five skill slots with names up to 60 characters and instructions up to 12,000 characters. Enabled skills require instructions.');
   return c;
 }
 export function atomic(file,data) {
@@ -40,12 +41,13 @@ export function load() {
   const p=path.join(home,'unsaddled.json');
   if(!fs.existsSync(p)) atomic(p,JSON.stringify(defaults(),null,2)+'\n');
   const c=JSON.parse(fs.readFileSync(p,'utf8'));
+  if(c.skills===undefined){c.skills=defaults().skills;atomic(p,JSON.stringify(c,null,2)+'\n');}
   if(c.modules && typeof c.modules==='object'){const merged={...defaults().modules,...c.modules};if(JSON.stringify(merged)!==JSON.stringify(c.modules)){c.modules=merged;atomic(p,JSON.stringify(c,null,2)+'\n');}}
   return validate(c);
 }
 export function save(c) {validate(c);atomic(path.join(home,'unsaddled.json'),JSON.stringify(c,null,2)+'\n');}
 export function buildPatch(c, standardText) {
-  const persona=c.persona+(c.modules.grillMe?'\n\n'+fs.readFileSync(path.join(root,'plugins/grill-me/PROMPT.md'),'utf8'):'');
+  const persona=c.persona+(c.modules.grillMe?'\n\n'+fs.readFileSync(path.join(root,'plugins/grill-me/PROMPT.md'),'utf8'):'')+c.skills.filter(s=>s.enabled).map((s,i)=>'\n\nCustom skill: '+(s.name.trim()||'Skill '+(i+1))+'\n'+s.instructions).join('');
   const start=standardText.indexOf('      config:\n');
   if(start<0) throw Error('This DSH runtime has an unsupported standard preset.');
   let preset='- id: preset-standard\n'+standardText.slice(start).split('\n').map(l=>l.startsWith('    ')?l.slice(4):l).join('\n');

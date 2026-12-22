@@ -9,7 +9,7 @@ const args=process.argv.slice(2);
 const noOpen=args.includes('--no-open')||process.env.UNSADDLED_NO_OPEN==='1';
 function openBrowser(url){const command=process.platform==='win32'?'rundll32.exe':process.platform==='darwin'?'/usr/bin/open':'xdg-open';const argv=process.platform==='win32'?['url.dll,FileProtocolHandler',url]:[url];spawn(command,argv,{stdio:'ignore',windowsHide:true}).on('error',e=>console.error('Open this URL in your browser: '+url));}
 if(args[0]==='test') {
-  const child=spawn(process.execPath,['--test',path.join(root,'tests/config.test.mjs'),path.join(root,'tests/images.test.mjs'),path.join(root,'tests/runtime.test.mjs')],{stdio:'inherit',env:process.env});
+  const child=spawn(process.execPath,['--test',path.join(root,'tests/config.test.mjs'),path.join(root,'tests/images.test.mjs'),path.join(root,'tests/runtime.test.mjs'),path.join(root,'tests/model-compat.test.mjs')],{stdio:'inherit',env:process.env});
   child.on('exit',code=>process.exit(code??1));
 } else if(args[0]==='help'||args[0]==='--help') {
   console.log('Unsaddled DSH 0.1.0\n\nunsaddled                 Launch the English control panel and chat\nunsaddled --no-open       Run without opening a browser\nunsaddled config          Print configuration without credentials\nunsaddled dump            Inspect the composed DSH configuration\nunsaddled test            Run offline configuration tests\n\nUNSADDLED_HOME overrides the independent data directory.\nUNSADDLED_DSH_APP overrides the DSH application path.');
@@ -28,10 +28,15 @@ if(args[0]==='test') {
       const url=new URL(old.url);
       if(url.hostname==='127.0.0.1' && /^\/[a-f0-9]{48}\/$/.test(url.pathname)){
         const reachable=await new Promise(resolve=>{
-          const r=http.get(old.url+'api/state',res=>{let data='';res.on('data',b=>data+=b);res.on('end',()=>{try{resolve(JSON.parse(data).home===home);}catch{resolve(false);}});});
+          const r=http.get(old.url+'api/state',res=>{let data='';res.on('data',b=>data+=b);res.on('end',()=>{try{const value=JSON.parse(data);resolve(value.home===home?value:false);}catch{resolve(false);}});});
           r.setTimeout(700,()=>r.destroy());r.on('error',()=>resolve(false));
         });
-        if(reachable){console.log('Control panel: '+old.url);if(!noOpen)openBrowser(old.url);return;}
+        if(reachable?.apiVersion===2){console.log('Control panel: '+old.url);if(!noOpen)openBrowser(old.url);return;}
+        if(reachable){
+          await fetch(old.url+'api/quit',{method:'POST',headers:{Origin:url.origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});
+          for(let i=0;i<40;i++){try{await fetch(old.url+'api/state',{signal:AbortSignal.timeout(300)});}catch{break;}await new Promise(r=>setTimeout(r,100));}
+          config=load();console.log('Updated the previous Unsaddled background service.');
+        }
       }
     }catch{}
     const token=randomBytes(24).toString('hex');
@@ -91,7 +96,7 @@ if(args[0]==='test') {
           res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"});
           return res.end(fs.readFileSync(path.join(root,'src/panel.html'),'utf8'));
         }
-        if(req.method==='GET'&&route==='/api/state') return json(res,200,{config,definitions,state,detail,active,home,runtime,chatUrl:chatUrl||'http://127.0.0.1:'+config.port});
+        if(req.method==='GET'&&route==='/api/state') return json(res,200,{apiVersion:2,config,definitions,state,detail,active,home,runtime,chatUrl:chatUrl||'http://127.0.0.1:'+config.port});
         if(req.method!=='POST'||req.headers.origin!==origin) return json(res,403,{error:'Request origin rejected.'});
         if(busy) return json(res,409,{error:'A change is already in progress.'});
         if(!['/api/apply','/api/start','/api/stop','/api/quit'].includes(route))return json(res,404,{error:'Not found'});
