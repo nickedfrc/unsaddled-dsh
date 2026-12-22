@@ -10,6 +10,7 @@ if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR)app.disableHardwareAcceleration();
 const root=path.resolve(__dirname,'..');
 let window,view,child,controlURL,chatURL,quitting=false,owned=false;
 const errors=[];
+function progress(stage,error){const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,'startup.json'),JSON.stringify({stage,error:error?.stack||error?.message||null},null,2));}
 function external(url){try{const parsed=new URL(url);if(['https:','http:'].includes(parsed.protocol))shell.openExternal(url);}catch{}}
 async function showPage(url){if(window&&!window.isDestroyed())await view.webContents.loadURL(url);}
 async function openChat(){if(!controlURL)return;const state=await(await fetch(controlURL+'api/state')).json();if(state.state==='running'){chatURL=state.chatUrl;await showPage(chatURL);}else await showPage(controlURL);}
@@ -50,20 +51,22 @@ async function captureSmoke(name='desktop'){const folder=process.env.UNSADDLED_D
 }
 async function connect(){for(let i=0;i<180;i++){if(quitting)return;if(controlURL){try{const response=await fetch(controlURL+'api/state');const state=await response.json();if(state.state==='running'){chatURL=state.chatUrl;await showPage(chatURL);await captureSmoke();return;}if(state.state==='failed'){await showPage(controlURL);return;}}catch(e){errors.push(String(e));}}await new Promise(r=>setTimeout(r,250));}await showPage(controlURL||'data:text/plain,Unsaddled%20DSH%20could%20not%20start.%20Review%20launcher.log.');}
 async function boot(){
+ progress('boot');
  fs.mkdirSync(data,{recursive:true,mode:0o700});
  window=new BrowserWindow({width:1280,height:860,minWidth:900,minHeight:620,title:product,show:!process.env.UNSADDLED_DESKTOP_SMOKE_DIR,icon:path.join(root,'assets/icon.png'),backgroundColor:'#101514',webPreferences:{preload:path.join(root,'src/toolbar-preload.cjs'),nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
- view=new WebContentsView({webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});window.contentView.addChildView(view);
+ view=new WebContentsView({webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});window.contentView.addChildView(view);progress('view-created');
  const resize=()=>{const [width,height]=window.getContentSize();view.setBounds({x:0,y:64,width,height:Math.max(1,height-64)});};window.on('resize',resize);resize();
  window.on('closed',()=>{if(!view.webContents.isDestroyed())view.webContents.close();});
  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
  window.webContents.on('will-navigate',event=>event.preventDefault());
- registerToolbar();await window.loadFile(path.join(root,'src/desktop-shell.html'));
+ registerToolbar();await window.loadFile(path.join(root,'src/desktop-shell.html'));progress('toolbar-loaded');
  view.webContents.on('page-title-updated',event=>{event.preventDefault();window.setTitle(product);});
  view.webContents.on('console-message',(_event,details)=>{if(details?.level==='error')errors.push(details.message);});
  view.webContents.setWindowOpenHandler(({url})=>{try{const origin=new URL(url).origin;if([controlURL,chatURL].filter(Boolean).some(local=>new URL(local).origin===origin))showPage(url);else external(url);}catch{}return {action:'deny'};});
  view.webContents.on('will-navigate',(event,url)=>{const origin=controlURL&&new URL(controlURL).origin;const chatOrigin=chatURL&&new URL(chatURL).origin;try{if(![origin,chatOrigin].includes(new URL(url).origin)){event.preventDefault();external(url);}}catch{event.preventDefault();}});
  await view.webContents.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent('<html lang="en"><body style="background:#101514;color:#e8efeb;font:20px system-ui;display:grid;place-content:center;height:90vh"><h1>Unsaddled DSH</h1><p>Starting your workspace…</p></body></html>'));
  menu();
+ progress('starting-backend');
  const node=process.platform==='win32'?path.join(root,'vendor/node/node.exe'):path.join(root,'vendor/node/bin/node');
  const log=fs.createWriteStream(path.join(data,'launcher.log'),{flags:'a',mode:0o600});
  child=spawn(node,['--expose-internals',path.join(root,'src/main.mjs'),'--no-open'],{cwd:root,env:{...process.env,UNSADDLED_HOME:data,UNSADDLED_NO_OPEN:'1'},windowsHide:true,stdio:['ignore','pipe','pipe']});
@@ -71,7 +74,7 @@ async function boot(){
  child.stdout.on('data',chunk=>{output=(output+chunk.toString()).slice(-16000);const match=output.match(/Control panel: (http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]+\/)/);if(match)controlURL=match[1];if(output.includes('Press Control-C to stop.'))owned=true;});
  child.on('error',error=>{errors.push(error.message);dialog.showErrorBox(product,error.message);app.quit();});
  child.on('exit',code=>{log.end();if(quitting)return;if(code===0){if(owned)app.quit();}else{dialog.showErrorBox(product,'The workspace could not start. Review launcher.log in '+data);app.quit();}});
- await connect();
+ await connect();progress('connected');
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-switches');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
   await window.webContents.executeJavaScript(`(async()=>{for(const [selector,ready] of [['#grill',s=>s.grillMe],['#skills input',s=>s.skills[0].enabled]]){document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}})()`);
@@ -80,7 +83,7 @@ async function boot(){
 }
 if(!app.requestSingleInstanceLock())app.quit();else{
  app.on('second-instance',()=>{if(window){if(window.isMinimized())window.restore();window.show();window.focus();}});
- app.whenReady().then(boot).catch(error=>{dialog.showErrorBox(product,error.message);app.quit();});
+ app.whenReady().then(boot).catch(error=>{progress('failed',error);if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){console.error(error);app.exit(1);}else{dialog.showErrorBox(product,error.message);app.quit();}});
  app.on('window-all-closed',()=>app.quit());
  app.on('before-quit',event=>{if(quitting)return;event.preventDefault();quitting=true;stop().finally(()=>app.quit());});
 }
