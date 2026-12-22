@@ -4,7 +4,7 @@ Verification date: 2026-12-22. Upstream runtime: DSH 0.2.1-rc.5.
 
 ## Core and local service
 
-Twenty-three automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
+Twenty-six automated tests pass on the development Apple Silicon Mac. They cover all 128 optional-module combinations, literal persona text, invalid configuration, five custom skill slots, current-model wire protocols, brand-slot registration, CLI help, actual DSH attachment normalization, malformed image rejection, bundled ripgrep and a real pseudo-terminal command. The Windows terminal check runs in an isolated child to avoid retaining native terminal handles in the test runner.
 
 The service integration check validates authenticated startup, browser boot assets and brand loading, module changes and engine restarts, restoring defaults, rejection of foreign-origin state changes and clean shutdown. No model request is sent. Bundled Node and standard-library Python run independently of the original DeepSeek Harness installation.
 
@@ -48,8 +48,10 @@ Settings preservation is verified with a model-provider secret sentinel and a ta
 
 ## Continuous tasks and mail additions
 
-The packaged macOS candidate passes 23 offline tests. Continuous controls are checked against the DSH Remote service conventions: explicit creation, valid round limits, current-revision pause/resume and surfaced stale-state failures. The existing DSH goal driver owns continuation; this change adds no separate agent loop. Task-status tests cover completion, blocking, agent errors, human questions, permission requests and delegation of agentless questions.
+The packaged macOS candidate passes 26 offline tests. Continuous controls are checked against the DSH Remote service conventions: explicit creation, valid round limits, current-revision pause/resume and surfaced stale-state failures. The existing DSH goal driver owns continuation; this change adds no separate agent loop. Task-status tests cover completion, blocking, agent errors, human questions, permission requests and delegation of agentless questions.
 
 Mail tests cover opt-in reports, credential-free status, header validation, recipient changes, queued-report cancellation, disconnect during authentication, duplicate-event suppression and delivery failures. A real local TLS SMTP fixture authenticates and receives a synthetic message through bundled Python. An untrusted certificate fails; STARTTLS tests also require encryption before authentication. No real recipient was contacted. The local backend integration verifies mailbox defaults and rejects foreign-origin mailbox changes.
 
 The desktop smoke script now checks the Continuous objective dialog and the disconnected mail panel. Visual checks for these new controls are pending the platform desktop runs; earlier desktop evidence covers the base application. Real-provider generation and external SMTP-provider login remain unverified.
+
+Feedback tests verify the message and slash-command actions, the host command reply, and the patched account-menu action. Every entry opens the same English GitHub form with only its template parameter. The account action no longer reads account or device metadata. Windows and Linux desktop checks passed for the continuous-task and mail additions; the macOS cloud job is awaiting a runner.

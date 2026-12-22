@@ -1,0 +1,33 @@
+name: Feedback
+description: Report an issue or suggest an improvement to Unsaddled DSH.
+title: "[Feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for helping improve Unsaddled DSH. This issue will be public. Include only details you choose to share; remove credentials, email addresses and private conversation content."
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What would you like to report?
+      description: Describe the issue or improvement, including what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Optional steps or a minimal example.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Other
+  - type: input
+    id: version
+    attributes:
+      label: Application version
+      placeholder: "0.1.0"

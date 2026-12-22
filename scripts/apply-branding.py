@@ -19,6 +19,14 @@ for file in runtime.glob('*/lib/client.js'):
   welcome='Unsaddled DSH is a preview desktop workspace. Configure your model provider in Settings → Models before starting a conversation.\n\nUse File → Control panel to choose a workspace, edit your persona or enable optional modules. Use Skills beside Full access to enable Skill Builder, Grill Me or your own instructions. Changes restart the local chat service.'
   updated=re.sub(r'welcomeBody: "DeepSeek Harness 0\.2[^\n]*",',lambda _: 'welcomeBody: '+json.dumps(welcome)+',',updated)
  if updated!=text:file.write_text(updated,encoding='utf-8')
+# The account-menu Feedback action must not append account or device metadata.
+contact=runtime/'dsh-client-ui-settings-account/lib/client.js'
+text=contact.read_text(encoding='utf-8')
+replacement='contactUs() { window.open("https://github.com/nickedfrc/unsaddled-dsh/issues/new?template=feedback.yml", "_blank", "noopener,noreferrer"); },'
+if replacement not in text:
+ updated,count=re.subn(r'contactUs\(\) \{[\s\S]*?\},(?=\s*showLogin\()',replacement,text,count=1)
+ if count!=1:raise RuntimeError('The pinned Feedback action is not recognized.')
+ contact.write_text(updated,encoding='utf-8')
 frontend=runtime/'dsh-web-frontend/dist'
 if frontend.exists():
  page=frontend/'index.html';text=page.read_text(encoding='utf-8').replace('<title>DeepSeek Harness</title>','<title>Unsaddled DSH</title>')

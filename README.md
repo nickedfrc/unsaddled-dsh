@@ -112,6 +112,10 @@ The source launcher uses `./data`. Override it with `UNSADDLED_HOME`. Review `en
 
 With the source launcher running, `python3 tests/integration.py` validates authenticated startup and module restarts. Set `UNSADDLED_HOME` when testing another data folder. Run it while no generation is active. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for the full validation record and limits.
 
+## Feedback
+
+The account-menu **Feedback** action, `/feedback` and assistant-message Feedback buttons open the [English GitHub issue form](https://github.com/nickedfrc/unsaddled-dsh/issues/new?template=feedback.yml). Review and submit the issue yourself. The link includes no account ID, device details, email address, chat text or diagnostics. GitHub issues are public; share only details you choose to publish. Feedback is directed to this independent project.
+
 ## License and attribution
 
 The Unsaddled DSH application code is released under the MIT License, copyright (c) 2026 nickedfrc. DeepSeek Harness is copyright (c) 2026 DeepSeek and its MIT notice is retained. Third-party components keep their respective licenses. See [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the bundled `vendor/LICENSES` directory.
