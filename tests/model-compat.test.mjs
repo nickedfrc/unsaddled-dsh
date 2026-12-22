@@ -55,7 +55,7 @@ test('Current model routes send text, tool calls and provider errors through the
     const finish=chunks.find(c=>c.type==='finish');assert(finish,JSON.stringify(chunks));assert.equal(finish.reason.kind,next==='error'?'error':next==='tool'?'tool-calls':'stop',JSON.stringify(chunks));
     if(next==='text')assert(chunks.some(c=>c.type==='text-delta'&&c.text.includes('OK')));
     if(next==='tool')assert(chunks.some(c=>c.type==='block-end'&&c.block.type==='tool-call'&&c.block.name==='probe'&&JSON.parse(c.block.arguments).value==='OK'));
-    const wire=requests.at(-1);assert(wire.url.includes(spec.id)||wire.body.model===spec.id);
+    const wire=requests.at(-1);assert(wire.url.includes(spec.id)||wire.body.model===spec.id);assert(Array.isArray(wire.body.tools)&&JSON.stringify(wire.body.tools).includes('probe'),'Tool declaration missing from '+spec.id);
     if(next!=='error'&&spec.provider==='google'){assert.equal(wire.body.generationConfig.thinkingConfig.thinkingLevel,'MEDIUM');assert.equal(wire.body.generationConfig.thinkingConfig.thinkingBudget,undefined);}
     if(next!=='error'&&spec.provider==='anthropic'){assert.equal(wire.body.thinking.type,'adaptive');assert.equal(wire.body.thinking.budget_tokens,undefined);assert.equal(wire.body.temperature,undefined);}
    }
