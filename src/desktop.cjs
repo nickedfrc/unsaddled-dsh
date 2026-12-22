@@ -13,6 +13,7 @@ const icons=require('./icon-settings.cjs')(nativeImage,data,path.join(root,'asse
 let window,view,child,controlURL,chatURL,quitting=false,owned=false,settingsVisible=false;
 function resizeView(){if(window&&!window.isDestroyed()&&view){const [width,height]=window.getContentSize();view.setBounds({x:0,y:0,width,height});}}
 function openSettings(){settingsVisible=true;if(view)view.setVisible(false);window?.webContents.focus();window?.webContents.executeJavaScript('window.refreshMail?.()').catch(()=>{});}
+function openMailSettings(){openSettings();window?.webContents.executeJavaScript('document.getElementById("mailbox").scrollIntoView({block:"start"});window.refreshMail?.()').catch(()=>{});}
 function resumeChat(){settingsVisible=false;if(view){view.setVisible(true);view.webContents.focus();}}
 const errors=[];
 function progress(stage,error){const folder=process.env.UNSADDLED_DESKTOP_SMOKE_DIR;if(!folder)return;fs.mkdirSync(folder,{recursive:true});fs.writeFileSync(path.join(folder,'startup.json'),JSON.stringify({stage,error:error?.stack||error?.message||null},null,2));}
@@ -57,6 +58,7 @@ function registerToolbar(){
  skillHandle('unsaddled:skills-state',async()=>{const state=await controlState();return state?{...toolbarState(state),preferences:toolbarSettings.read(data)}:null;});
  skillHandle('unsaddled:skills-expanded',expanded=>{if(typeof expanded!=='boolean')throw Error('Invalid expanded state.');return toolbarSettings.save(data,{...toolbarSettings.read(data),expanded});});
  skillHandle('unsaddled:skills-settings',openSettings);
+ skillHandle('unsaddled:skills-mail',openMailSettings);
  skillHandle('unsaddled:skills-manage',()=>controlURL&&showPage(controlURL+'#skills'));
  skillHandle('unsaddled:skills-toggle',async value=>{if(!value||!['skill','level'].includes(value.kind))throw Error('Invalid skill request.');const state=await toggleSetting(value,{reload:false});setTimeout(()=>{if(!quitting)openChat().catch(error=>errors.push(String(error)));},300);return state;});
 
@@ -64,7 +66,7 @@ function registerToolbar(){
 async function stop(){if(controlURL&&owned){try{await fetch(controlURL+'api/quit',{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(5000)});}catch{child?.kill();}}else{child?.kill();}}
 function menu(){Menu.setApplicationMenu(Menu.buildFromTemplate([
  ...(process.platform==='darwin'?[{label:product,submenu:[{role:'about'},{type:'separator'},{role:'quit'}]}]:[]),
- {label:'File',submenu:[{label:'Chat',accelerator:'CmdOrCtrl+1',click:()=>openChat().catch(error=>dialog.showErrorBox(product,error.message))},{label:'App settings',accelerator:'CmdOrCtrl+,',click:openSettings},{label:'Control panel',click:()=>controlURL&&showPage(controlURL)},{type:'separator'},{role:'quit'}]},
+ {label:'File',submenu:[{label:'Chat',accelerator:'CmdOrCtrl+1',click:()=>openChat().catch(error=>dialog.showErrorBox(product,error.message))},{label:'App settings',accelerator:'CmdOrCtrl+,',click:openSettings},{id:'unsaddled-outgoing-mail',label:'Outgoing mail',click:openMailSettings},{label:'Control panel',click:()=>controlURL&&showPage(controlURL)},{type:'separator'},{role:'quit'}]},
  {label:'Edit',submenu:[{role:'undo'},{role:'redo'},{type:'separator'},{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
  {label:'View',submenu:[{label:'Reload chat',accelerator:'CmdOrCtrl+R',click:()=>view.webContents.reload()},{label:'Force reload chat',click:()=>view.webContents.reloadIgnoringCache()},{type:'separator'},{label:'Actual size',accelerator:'CmdOrCtrl+0',click:()=>view.webContents.setZoomLevel(0)},{label:'Zoom in',accelerator:'CmdOrCtrl+=',click:()=>view.webContents.setZoomLevel(view.webContents.getZoomLevel()+0.5)},{label:'Zoom out',accelerator:'CmdOrCtrl+-',click:()=>view.webContents.setZoomLevel(view.webContents.getZoomLevel()-0.5)},{role:'togglefullscreen'}]},
  {label:'Help',submenu:[{label:'Source and downloads',click:()=>external('https://github.com/nickedfrc/unsaddled-dsh')}]}
@@ -105,12 +107,12 @@ async function boot(){
  child.stdout.on('data',chunk=>{output=(output+chunk.toString()).slice(-16000);const match=output.match(/Control panel: (http:\/\/127\.0\.0\.1:\d+\/[a-f0-9]+\/)/);if(match)controlURL=match[1];if(output.includes('Press Control-C to stop.'))owned=true;});
  child.on('error',error=>{errors.push(error.message);dialog.showErrorBox(product,error.message);app.quit();});
  child.on('exit',code=>{log.end();if(quitting)return;if(code===0){if(owned)app.quit();}else{dialog.showErrorBox(product,'The workspace could not start. Review launcher.log in '+data);app.quit();}});
- await connect();progress('connected');
+ await connect();await window.webContents.executeJavaScript('window.refreshMail?.()');progress('connected');
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-tasks');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
   resumeChat();await view.webContents.executeJavaScript("document.querySelector('#composer-continuous-toggle').click()");
   const task=await view.webContents.executeJavaScript(`(async()=>{for(let i=0;i<100;i++){const popup=document.querySelector('[role=dialog][aria-label="Continuous task"]');if(popup&&!popup.innerText.includes('Updating…')){const error=popup.querySelector('[role=alert]');if(error)throw Error(error.textContent);const start=popup.querySelector('#continuous-start'),rounds=popup.querySelector('#continuous-rounds');if(!start||!start.disabled||Number(rounds?.value)!==32)throw Error('Continuous task defaults are invalid.');return {roundLimit:32,startsDisabled:true};}await new Promise(r=>setTimeout(r,100));}throw Error('Continuous task popup did not load.');})()`);
   await captureSmoke('continuous');view.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});view.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
-  openSettings();await window.webContents.executeJavaScript('window.refreshMail()');
+  const mailMenu=Menu.getApplicationMenu().getMenuItemById('unsaddled-outgoing-mail');if(!mailMenu)throw Error('Outgoing mail menu entry missing.');mailMenu.click();await window.webContents.executeJavaScript('window.refreshMail()');
   const mail=await window.webContents.executeJavaScript(`(()=>{const section=document.querySelector('#mailbox');section.scrollIntoView();if(document.querySelector('#mail-login').hidden||!document.querySelector('#mail-connected').hidden||document.querySelector('#mail-reports').checked)throw Error('Mailbox defaults are invalid.');return {connected:false,reports:false};})()`);
   await captureSmoke('mail-settings');resumeChat();fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'tasks.json'),JSON.stringify({task,mail}));
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}

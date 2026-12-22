@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld('unsaddledSkills',{
  toggle:(index,enabled)=>ipcRenderer.invoke('unsaddled:skills-toggle',{kind:'skill',index,enabled}),
  level:(index,level)=>ipcRenderer.invoke('unsaddled:skills-toggle',{kind:'level',index,level}),
  settings:()=>ipcRenderer.invoke('unsaddled:skills-settings'),
+ mail:()=>ipcRenderer.invoke('unsaddled:skills-mail'),
  manage:()=>ipcRenderer.invoke('unsaddled:skills-manage')
 });
