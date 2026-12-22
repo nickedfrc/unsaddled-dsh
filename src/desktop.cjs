@@ -75,11 +75,11 @@ async function boot(){
  child.on('error',error=>{errors.push(error.message);dialog.showErrorBox(product,error.message);app.quit();});
  child.on('exit',code=>{log.end();if(quitting)return;if(code===0){if(owned)app.quit();}else{dialog.showErrorBox(product,'The workspace could not start. Review launcher.log in '+data);app.quit();}});
  await connect();progress('connected');
- if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));}});}
+ if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'reopen-chat');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{await openChat();await captureSmoke('reopened');}catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-switches');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{
-  await window.webContents.executeJavaScript(`(async()=>{for(const [selector,ready] of [['#grill',s=>s.grillMe],['#skills input',s=>s.skills[0].enabled]]){document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}})()`);
+  await window.webContents.executeJavaScript(`(async()=>{for(const [selector,ready] of [['#grill',s=>s.grillMe],['#skills input',s=>s.skills[0].enabled]]){let enabled=false;for(let i=0;i<150;i++){if(!document.querySelector(selector).disabled){enabled=true;break;}await new Promise(r=>setTimeout(r,100));}if(!enabled)throw Error('Switch stayed disabled: '+selector);document.querySelector(selector).click();let done=false;for(let i=0;i<150;i++){await new Promise(r=>setTimeout(r,100));if(ready(await window.unsaddled.state())&&!document.querySelector(selector).disabled){done=true;break;}}if(!done)throw Error('Switch did not apply: '+selector);}})()`);
   await captureSmoke('switches');
- }catch(error){errors.push(String(error));}});}
+ }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
 }
 if(!app.requestSingleInstanceLock())app.quit();else{
  app.on('second-instance',()=>{if(window){if(window.isMinimized())window.restore();window.show();window.focus();}});
