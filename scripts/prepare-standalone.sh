@@ -25,3 +25,5 @@ npm install --prefix "$UNSADDLED_PREPARE_ROOT/vendor/portable-images" --omit=dev
 python3 "$UNSADDLED_PREPARE_ROOT/scripts/collect-portable-notices.py"
 python3 "$UNSADDLED_PREPARE_ROOT/scripts/finish-notices.py"
 "$UNSADDLED_PREPARE_ROOT/vendor/node/bin/node" "$UNSADDLED_PREPARE_ROOT/scripts/collect-font-notices.cjs"
+python3 "$UNSADDLED_PREPARE_ROOT/scripts/apply-branding.py"
+python3 "$UNSADDLED_PREPARE_ROOT/scripts/apply-workspace.py"
