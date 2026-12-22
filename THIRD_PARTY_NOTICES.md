@@ -25,3 +25,6 @@ Montserrat is distributed under the SIL Open Font License 1.1. KaTeX's software 
 ## Generated icon
 
 The application icon and retained horse alternative were generated with OpenAI image generation. The project permits reuse alongside the software and makes no claim of exclusive copyright in AI-generated artwork. [docs/ICON.md](docs/ICON.md) records the final prompt. A native packaging step adds rounded corners and consistent padding to the legacy ICNS representations.
+
+
+The pinned DSH approval service is modified during packaging so that settling one approval closes its other pending presentations. Its license and original notices remain included with the runtime. The optional SMTP/IMAP integration uses the bundled Python standard library.

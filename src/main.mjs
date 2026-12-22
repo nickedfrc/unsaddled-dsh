@@ -10,7 +10,7 @@ const args=process.argv.slice(2);
 const noOpen=args.includes('--no-open')||process.env.UNSADDLED_NO_OPEN==='1';
 function openBrowser(url){const command=process.platform==='win32'?'rundll32.exe':process.platform==='darwin'?'/usr/bin/open':'xdg-open';const argv=process.platform==='win32'?['url.dll,FileProtocolHandler',url]:[url];spawn(command,argv,{stdio:'ignore',windowsHide:true}).on('error',e=>console.error('Open this URL in your browser: '+url));}
 if(args[0]==='test') {
-  const child=spawn(process.execPath,['--test',...['config','images','runtime','model-compat','guidance','mail','task-status','continuous','feedback'].map(name=>path.join(root,'tests/'+name+'.test.mjs'))],{stdio:'inherit',env:process.env});
+  const child=spawn(process.execPath,['--test',...['config','images','runtime','model-compat','guidance','mail','mail-replies','task-status','continuous','feedback'].map(name=>path.join(root,'tests/'+name+'.test.mjs'))],{stdio:'inherit',env:process.env});
   child.on('exit',code=>process.exit(code??1));
 } else if(args[0]==='help'||args[0]==='--help') {
   console.log('Unsaddled DSH 0.1.0\n\nunsaddled                 Launch the English control panel and chat\nunsaddled --no-open       Run without opening a browser\nunsaddled config          Print configuration without credentials\nunsaddled dump            Inspect the composed DSH configuration\nunsaddled test            Run offline configuration tests\n\nUNSADDLED_HOME overrides the independent data directory.\nUNSADDLED_DSH_APP overrides the DSH application path.');
@@ -101,9 +101,14 @@ if(args[0]==='test') {
         if(req.method==='GET'&&route==='/api/state') return json(res,200,{apiVersion:6,config,definitions,state,detail,active,home,runtime,chatUrl:chatUrl||'http://127.0.0.1:'+config.port});
         if(req.method==='GET'&&route==='/api/mail')return json(res,200,mailbox.state());
         if(req.method!=='POST'||req.headers.origin!==origin) return json(res,403,{error:'Request origin rejected.'});
-        if(['/api/mail/login','/api/mail/settings','/api/mail/send','/api/mail/disconnect','/api/task-status'].includes(route)){
+        if(['/api/mail/replies','/api/task-control','/api/mail/login','/api/mail/settings','/api/mail/send','/api/mail/disconnect','/api/task-status'].includes(route)){
           req.setEncoding('utf8');let body='',bytes=0;for await(const chunk of req){bytes+=Buffer.byteLength(chunk);if(bytes>128*1024)throw Error('Mail request too large.');body+=chunk;}
           const value=JSON.parse(body);
+          if(route==='/api/task-control'){
+            const lifetime=new AbortController();res.on('close',()=>lifetime.abort());
+            return json(res,200,{command:await mailbox.control(value,lifetime.signal)});
+          }
+          if(route==='/api/mail/replies')return json(res,200,await mailbox.replySettings(value));
           if(route==='/api/task-status')return json(res,200,{accepted:mailbox.notify(value)});
           if(route==='/api/mail/login')return json(res,200,await mailbox.login(value));
           if(route==='/api/mail/settings')return json(res,200,mailbox.settings(value));

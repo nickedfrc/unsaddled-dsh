@@ -123,3 +123,14 @@ The Unsaddled DSH application code is released under the MIT License, copyright 
 Unsaddled DSH is an independent project with no DeepSeek affiliation or endorsement. Its application icon was generated for this project. The prompt and packaging details are recorded in [docs/ICON.md](docs/ICON.md).
 
 The desktop shell uses Electron **45.8.2** with renderer Node integration disabled, context isolation enabled and sandboxed renderer preferences. Its packaged notices include Electron and Chromium license documents. Provider-specific onboarding is skipped by default. Configure your preferred provider through the model settings.
+
+
+### Reply to task reports
+
+In **File → Outgoing mail**, save your connected address as the only report recipient and enable reports. Expand **Reply controls (optional)**, enter your provider's IMAP host and TLS port (usually 993), then enable **Allow single-use email replies** and save. Reply controls are off by default and reuse your saved app password. For QQ Mail the IMAP host is `imap.qq.com`; use a provider app password.
+
+Reply to the notification itself with `CONTINUE` / `继续` as the first non-empty line to approve its single pending action once, or resume its exact paused goal revision within the existing round limit. `CANCEL` / `取消` stops that task and disarms its active goal. Free-form questions still require an answer in DSH. This does not enable unattended approval or change access policies.
+
+The app must remain open. New inbox messages are checked about every 30 seconds while an offer is pending, without marking messages read, moving them or deleting them. Each offer expires after 30 minutes and is invalid after an app decision, mail settings change, disconnect or restart. A paused-goal offer also expires when that goal revision changes. Only a reply claiming the connected sender address with that exact unpredictable, single-use message reference is accepted; the reference is a bearer permission, so do not forward control emails or expose mailbox access. Unrelated email is never sent to the model or retained by the app.
+
+Ordinary status reports contain only status and round counts, including approvals and questions in ordinary conversations with continuous mode off. Reply-enabled approval emails also contain the tool name and reason, which can include private task details. They omit tool arguments, conversation history and attachments. Both outgoing delivery and incoming checks use verified TLS through your chosen provider. Delivery or inbox errors appear in mail settings; use the app if a control email does not work. Suspended or closed computers cannot process replies. No reply acknowledgement email is sent automatically.

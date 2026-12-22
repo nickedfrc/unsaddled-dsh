@@ -1,5 +1,5 @@
 from pathlib import Path
-import sys,re,json,shutil
+import sys,re,json,shutil,subprocess
 root=Path(__file__).resolve().parents[1];runtime=root/'vendor/dsh/node_modules/@deepseek-ai'
 # Update product-facing strings while preserving package ids, protocol names and legal notices.
 replacements={
@@ -34,3 +34,4 @@ if frontend.exists():
  text=re.sub(r'<link rel="icon"[^>]+media="[^"]+"[^>]*>', '',text)
  page.write_text(text,encoding='utf-8');shutil.copyfile(root/'assets/icon-brand.png',frontend/'unsaddled-icon.png')
 print('Applied product-facing branding without changing provider or wire identifiers.')
+subprocess.run([sys.executable,str(root/'scripts/apply-approval-lifetime.py')],check=True)

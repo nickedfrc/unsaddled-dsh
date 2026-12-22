@@ -44,7 +44,7 @@ function registerToolbar(){
  handle('unsaddled:icon-state',()=>icons.state());
  handle('unsaddled:icon-select',style=>icons.select(style));
  handle('unsaddled:mail',async(action,value)=>{
-  if(!['state','login','settings','send','disconnect'].includes(action))throw Error('Invalid mailbox action.');
+  if(!['state','login','settings','replies','send','disconnect'].includes(action))throw Error('Invalid mailbox action.');
   if(!controlURL)throw Error('Workspace is starting.');
   const options=action==='state'?{}:{method:'POST',headers:{Origin:new URL(controlURL).origin,'Content-Type':'application/json'},body:JSON.stringify(value||{})};
   const response=await fetch(controlURL+'api/mail'+(action==='state'?'':'/'+action),{...options,signal:AbortSignal.timeout(30000)});
@@ -113,7 +113,7 @@ async function boot(){
   const task=await view.webContents.executeJavaScript(`(async()=>{for(let i=0;i<100;i++){const popup=document.querySelector('[role=dialog][aria-label="Continuous task"]');if(popup&&!popup.innerText.includes('Updating…')){const error=popup.querySelector('[role=alert]');if(error)throw Error(error.textContent);const start=popup.querySelector('#continuous-start'),rounds=popup.querySelector('#continuous-rounds');if(!start||!start.disabled||Number(rounds?.value)!==32)throw Error('Continuous task defaults are invalid.');return {roundLimit:32,startsDisabled:true};}await new Promise(r=>setTimeout(r,100));}throw Error('Continuous task popup did not load.');})()`);
   await captureSmoke('continuous');view.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});view.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
   const mailMenu=Menu.getApplicationMenu().getMenuItemById('unsaddled-outgoing-mail');if(!mailMenu)throw Error('Outgoing mail menu entry missing.');mailMenu.click();await window.webContents.executeJavaScript('window.refreshMail()');
-  const mail=await window.webContents.executeJavaScript(`(()=>{const section=document.querySelector('#mailbox');section.scrollIntoView();if(document.querySelector('#mail-login').hidden||!document.querySelector('#mail-connected').hidden||document.querySelector('#mail-reports').checked)throw Error('Mailbox defaults are invalid.');return {connected:false,reports:false};})()`);
+  const mail=await window.webContents.executeJavaScript(`(()=>{const section=document.querySelector('#mailbox');section.scrollIntoView();if(document.querySelector('#mail-login').hidden||!document.querySelector('#mail-connected').hidden||document.querySelector('#mail-reports').checked||document.querySelector('#mail-replies').checked)throw Error('Mailbox defaults are invalid.');return {connected:false,reports:false};})()`);
   await captureSmoke('mail-settings');resumeChat();fs.writeFileSync(path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'tasks.json'),JSON.stringify({task,mail}));
  }catch(error){errors.push(String(error));progress('interaction-failed',error);console.error(error);}});}
  if(process.env.UNSADDLED_DESKTOP_SMOKE_DIR){const command=path.join(process.env.UNSADDLED_DESKTOP_SMOKE_DIR,'test-icons');fs.watchFile(command,{interval:100},async stat=>{if(!stat.size)return;fs.unwatchFile(command);try{

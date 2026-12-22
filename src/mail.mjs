@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
+import {ReplyControls,inboxSettings,validateInboxResult} from './mail-replies.mjs';
 
 function string(value, name, maximum) {
  if(typeof value!=='string'||!value.trim()||value.length>maximum||/[\r\n\0]/.test(value))throw Error('Invalid '+name+'.');
@@ -28,11 +29,11 @@ export function pythonTransport(root) {
  return (request,signal)=>new Promise((resolve,reject)=>{
   const child=spawn(executable,[path.join(root,'src/mail-transport.py')],{stdio:['pipe','pipe','pipe'],windowsHide:true,signal,timeout:25000,env:{...process.env,PYTHONDONTWRITEBYTECODE:'1'}});
   let output='';
-  child.stdout.on('data',chunk=>{output+=chunk;if(output.length>8192)child.kill();});
+  child.stdout.on('data',chunk=>{output+=chunk;if(output.length>1024*1024)child.kill();});
   child.stderr.resume();
   child.on('error',()=>reject(Error('Mail could not connect. Check the server and app password.')));
   child.on('close',code=>{
-   if(code===0){try{if(JSON.parse(output).ok)return resolve();}catch(error){/* A missing or malformed response is a failed operation. */}}
+   if(code===0){try{const response=JSON.parse(output);if(response.ok)return resolve(response.result);}catch(error){/* A missing or malformed response is a failed operation. */}}
    reject(Error('Mail operation failed. Check the server, app password and recipients.'));
   });
   child.stdin.on('error',()=>{});
@@ -42,18 +43,20 @@ export function pythonTransport(root) {
 export class Mailbox {
  constructor(home,transport) {
   this.file=path.join(home,'mail.json');this.transport=transport;this.record=null;this.generation=0;this.closed=false;this.busy=false;
+  this.replies=new ReplyControls(message=>this.perform({action:'send',account:this.record.account,...message}),async(account,inbox,cursor)=>this.perform({action:'inbox',account,inbox,cursor}));
   this.queue=Promise.resolve();this.pending=new Set();this.sent=new Set();this.controllers=new Set();this.last=null;
   if(fs.existsSync(this.file)){
    try{
     const stored=JSON.parse(fs.readFileSync(this.file,'utf8'));
-    this.record={account:account(stored.account),to:stored.to.length?addresses(stored.to):[],reports:stored.reports===true};
-   }catch(error){this.last={kind:'failed',message:'Saved mail settings could not be read. Reconnect or disconnect to replace them.',at:new Date().toISOString()};}
+    this.record={account:account(stored.account),to:stored.to.length?addresses(stored.to):[],reports:stored.reports===true,replies:inboxSettings(stored.replies||{enabled:false})};
+    if(this.record.replies.enabled){this.assertSelf(this.record.to,this.record.reports);this.replies.configure(this.record.account,this.record.replies);}
+   }catch(error){this.record=null;this.replies.clear();this.last={kind:'failed',message:'Saved mail settings could not be read. Reconnect or disconnect to replace them.',at:new Date().toISOString()};}
   }
  }
  state() {
-  if(!this.record)return {connected:false,to:[],reports:false,last:this.last};
+  if(!this.record)return {connected:false,to:[],reports:false,replies:{enabled:false,status:'off'},last:this.last};
   const {password,...view}=this.record.account;
-  return {connected:true,account:view,to:this.record.to,reports:this.record.reports,last:this.last};
+  return {connected:true,account:view,to:this.record.to,reports:this.record.reports,replies:{...(this.record.replies||{enabled:false}),status:this.replies.status},last:this.last};
  }
  persist() {
   fs.mkdirSync(path.dirname(this.file),{recursive:true,mode:0o700});
@@ -61,11 +64,11 @@ export class Mailbox {
   fs.writeFileSync(temporary,JSON.stringify(this.record)+'\n',{mode:0o600});
   fs.renameSync(temporary,this.file);fs.chmodSync(this.file,0o600);
  }
- cancelPending() {this.generation++;for(const controller of this.controllers)controller.abort();this.pending.clear();this.sent.clear();}
+ cancelPending() {this.replies.clear();this.generation++;for(const controller of this.controllers)controller.abort();this.pending.clear();this.sent.clear();}
  async perform(request) {
   if(this.closed)throw Error('Mailbox is closed.');
   const controller=new AbortController();this.controllers.add(controller);
-  try{await this.transport(request,controller.signal);}finally{this.controllers.delete(controller);}
+  try{return await this.transport(request,controller.signal);}finally{this.controllers.delete(controller);}
  }
  async login(value) {
   if(this.busy)throw Error('A mailbox change is in progress.');this.busy=true;
@@ -73,7 +76,7 @@ export class Mailbox {
   try{
    const next=account(value);await this.perform({action:'verify',account:next});
    if(this.closed||generation!==this.generation)throw Error('Mailbox changed. Try connecting again.');
-   this.cancelPending();this.record={account:next,to:[],reports:false};this.last=null;this.persist();return this.state();
+   this.cancelPending();this.record={account:next,to:[],reports:false,replies:{enabled:false}};this.last=null;this.persist();return this.state();
   }finally{this.busy=false;}
  }
  settings(value) {
@@ -81,7 +84,29 @@ export class Mailbox {
   if(typeof value?.reports!=='boolean')throw Error('Invalid report preference.');
   const to=value.to.length?addresses(value.to):[];
   if(value.reports&&!to.length)throw Error('Choose a recipient before enabling reports.');
-  this.cancelPending();this.record={...this.record,to,reports:value.reports};this.persist();return this.state();
+  if(this.record.replies?.enabled)this.assertSelf(to,value.reports);
+  this.cancelPending();this.record={...this.record,to,reports:value.reports};
+  if(this.record.replies?.enabled)this.replies.configure(this.record.account,this.record.replies);this.persist();return this.state();
+ }
+ assertSelf(to,reports) {
+  const sender=this.record.account.from.toLowerCase();
+  if(!reports||to.length!==1||to[0].toLowerCase()!==sender||this.record.account.username.toLowerCase()!==sender)throw Error('Reply controls require reports to your own connected email address only.');
+ }
+ async replySettings(input) {
+  if(!this.record)throw Error('Connect an email account first.');
+  const settings=inboxSettings(input),generation=this.generation;
+  let baseline=null;
+  if(settings.enabled){this.assertSelf(this.record.to,this.record.reports);baseline=await this.perform({action:'inbox',account:this.record.account,inbox:settings,cursor:null});validateInboxResult(baseline);}
+  if(this.closed||generation!==this.generation)throw Error('Mailbox changed. Review the current settings.');
+  this.cancelPending();this.record={...this.record,replies:settings};this.persist();
+  if(settings.enabled)this.replies.configure(this.record.account,settings,baseline.cursor);
+  return this.state();
+ }
+ control(event,signal) {
+  if(!event||typeof event.id!=='string'||event.id.length>400||!['approval','goal'].includes(event.action)||!Number.isInteger(event.rounds)||event.rounds<0)throw Error('Invalid task control.');
+  if(event.action==='approval'&&(typeof event.toolName!=='string'||event.toolName.length>200||typeof event.reason!=='string'||event.reason.length>4000))throw Error('Invalid approval details.');
+  if(!this.record?.replies?.enabled||!this.record.reports||this.closed){this.notify({...event,kind:'attention'});return Promise.resolve('unavailable');}
+  return this.replies.offer(event,signal);
  }
  disconnect() {
   this.cancelPending();this.record=null;this.last=null;fs.rmSync(this.file,{force:true});return this.state();

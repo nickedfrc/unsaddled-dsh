@@ -10,6 +10,8 @@ def call(route,body=None,origin=control_origin):
  with urllib.request.urlopen(req,timeout=45) as r:return json.load(r)
 s=call('state');original=s['config']
 mail=call('mail');assert mail['connected'] is False and mail['reports'] is False and 'password' not in json.dumps(mail)
+assert mail['replies']['enabled'] is False
+assert call('task-control',{'id':'synthetic-approval','action':'approval','toolName':'example','reason':'Synthetic approval','rounds':0})['command']=='unavailable'
 assert call('task-status',{'id':'synthetic-event','kind':'complete','rounds':1})['accepted'] is False
 try:call('mail/settings',{'to':['reader@example.com'],'reports':True},'https://example.com');raise AssertionError('Foreign origin mailbox mutation allowed')
 except urllib.error.HTTPError as e:assert e.code==403
