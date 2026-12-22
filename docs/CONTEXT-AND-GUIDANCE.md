@@ -4,7 +4,7 @@ These are the pinned DSH 0.2.1-rc.5 defaults inspected on 2026-12-22.
 
 ## Prompt guidance
 
-**DSH default guidance** is off by default. The minimal-guidance plugin filters the system-prompt assembly after upstream plugins contribute their sections. It keeps the owner persona prefix/suffix and explicitly enabled plan-mode policy. Grill Me is part of the owner persona. Enabled custom skills use a separate literal prompt section, so template-like text in imported instructions is preserved. Turning the guidance switch on restores the active upstream plugins’ sections, including tool behavior guidance and Harness identity.
+**DSH default guidance** is off by default. The minimal-guidance plugin filters the system-prompt assembly after upstream plugins contribute their sections. It keeps the owner persona prefix/suffix and explicitly enabled plan-mode policy. Skill Builder, Grill Me and other enabled skills use a separate literal prompt section, so template-like text in imported instructions is preserved. Turning the guidance switch on restores the active upstream plugins’ sections, including tool behavior guidance and Harness identity.
 
 Tool descriptions and parameter schemas still accompany model calls. Runtime facts remain. Workspace instruction files remain controlled by their own switch and are projected into conversation messages. Repeat reminders, planning and harness-development context keep their separate module switches. The filter changes injected prose; it does not disable filesystem event checks, tool argument validation, operating-system permissions or provider-side behavior.
 
