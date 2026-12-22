@@ -30,6 +30,7 @@ The macOS build has a local ad-hoc signature and has not been Apple-notarized. T
 
 | Module | Default | Effect |
 | --- | --- | --- |
+| DSH default guidance | Off | Suppresses upstream system-prompt guidance and Harness identity. Keeps your persona, enabled skills, explicit plan guidance, tool schemas and runtime facts. |
 | Grill Me | Off | Interviews you about a plan, one key question at a time, then produces a decision brief. |
 | Permission boundaries | Off | Off selects DSH Full access with tool approvals disabled. On selects workspace-write with approval requests. |
 | Plan mode | Off | Loads the DSH planning workflow and approval tools. |
