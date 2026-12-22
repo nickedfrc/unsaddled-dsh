@@ -16,6 +16,8 @@ The latest prompt requested the same orange curved humpback, fully opaque light-
 
 ## Optional application icon
 
+The built-in **Christmas whale** adds a red-and-white Santa hat to the original orange humpback. `assets/icon-holiday.png` is a native 1254 × 1254 edit made with the built-in OpenAI image generation tool on 2026-12-22; `assets/icon-holiday-macos.png` is its rounded, padded 1024-pixel derivative. The original icon remains the default.
+
 Open **Settings → General → Appearance & skills → Customize → Dock / taskbar icon** to import a PNG or JPEG, select the custom image or return to the orange whale. Imports are normalized into a 1024-pixel rounded, padded PNG. The source may have any aspect ratio; the full image fits inside the tile. The image and choice are stored only in this application's data directory, independently of toolbar visibility preferences. Importing a new image replaces the previous custom option. Canceling the file picker preserves the current choice.
 
 On macOS the live Dock icon changes; on Windows/Linux the window/taskbar icon changes where supported by the desktop environment. The packaged Finder/executable icon and Linux launcher icon remain the original orange whale. Some desktop shells cache icons or group windows under the installed launcher.
