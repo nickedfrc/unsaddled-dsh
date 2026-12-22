@@ -13,3 +13,11 @@ Create a NEW clean, flat, minimalist macOS application icon. The ENTIRE square c
 The artwork was regenerated with the built-in image tool to remove texture and soften less at small sizes. The native generated file is 1254 × 1254 pixels. The exported ICNS now includes dedicated ic11/ic12/ic13/ic14 Retina representations as well as its 1024-pixel representation. In-app marks use a 256-pixel source, including the 64-point hero mark, to avoid 1× image enlargement on Retina displays.
 
 The latest prompt requested the same orange curved humpback, fully opaque light-peach background, crisp solid-color vector-like edges and a high-resolution production master. The tool was asked for 2048 × 2048, but its native output size was 1254 × 1254. The file was kept at that native resolution.
+
+## Optional application icon
+
+Open **Customize toolbar → Dock / taskbar icon** to import a PNG or JPEG, select the custom image or return to the orange whale. Imports are normalized into a 1024-pixel rounded, padded PNG. The source may have any aspect ratio; the full image fits inside the tile. The image and choice are stored only in this application's data directory, independently of toolbar visibility preferences. Importing a new image replaces the previous custom option. Canceling the file picker preserves the current choice.
+
+On macOS the live Dock icon changes; on Windows/Linux the window/taskbar icon changes where supported by the desktop environment. The packaged Finder/executable icon and Linux launcher icon remain the original orange whale. Some desktop shells cache icons or group windows under the installed launcher.
+
+Custom artwork is not uploaded or included in releases. The public application includes the original orange artwork and an import picker, rather than third-party mascot images. Source resolution still limits imported detail; enlarging a small input is not a high-resolution redraw.
